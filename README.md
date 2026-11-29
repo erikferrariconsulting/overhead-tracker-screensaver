@@ -14,11 +14,11 @@ Rate limits respect Retry-After and use backoff. Feed freshness follows the prov
 
 ## Requirements
 
-- macOS 14.0 or newer to run. macOS 27 is the current build/test host.
+- A Mac with Apple silicon running macOS 14.0 or newer. macOS 27 is the current build/test host.
 - Xcode 27 with the macOS 27 SDK to build.
 - Internet access for live data and maps.
 
-The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimum OS. Both arm64 and x86_64 release binaries are built; runtime compatibility on older systems still needs release testing.
+The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimum OS. Releases contain arm64 code only. Intel Macs are not supported. Runtime compatibility on older macOS versions still needs release testing.
 
 ## Build and verify
 
@@ -26,7 +26,7 @@ The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimu
 ./scripts/check.sh
 ```
 
-This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon and Intel. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
+This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon, and rejects any shipped Mach-O binary that is not arm64-only. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
 
 By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
 

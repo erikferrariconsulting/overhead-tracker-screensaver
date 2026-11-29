@@ -50,8 +50,9 @@ policy. No security setting was weakened. Developer ID notarization resolved it.
 
 ## Still unverified
 
-- macOS 14 runtime and Intel runtime: no suitable machine or VM is available.
-  Cross-compiling is not runtime validation.
+- macOS 14 runtime on Apple silicon: no suitable environment is available.
+  Intel support and its runtime test gate were subsequently dropped. The universal
+  candidate above is historical; future releases contain arm64 code only.
 - Multiple displays: this machine has one display.
 - Sustained full-screen rendering, host GPS outcome, sleep/wake, long sessions,
   and network loss/recovery in the installed Apple host.
