@@ -92,6 +92,8 @@ Successful route lookups persist in a separate 2 MB disk cache, keyed by callsig
 
 Caches remain process-local in memory. Disk locations follow each host's cache directory; cross-process sharing and coordinated eviction are not guaranteed. Live aircraft positions retain their 15-second reuse and 60-second expiry rules. The disk-cache actor exposes hit/miss counters for diagnostics.
 
+The [cache validation report](docs/cache-validation-2026-11-29.md) records route persistence, photo miss caching and legacy migration recovery. A valid legacy entry survives an expired or corrupt binary counterpart without extending its expiry or counting its destination twice against the cache budget.
+
 Airport weather appears beside the session summary. It selects the nearest reporting airport within 150 km from up to 16 nearby airport identifiers, using NOAA Aviation Weather Center METAR observations. Temperature is Celsius, wind is knots, and visibility is kilometres. Requests refresh every ten minutes; reports older than 90 minutes are marked stale and reports older than three hours are excluded. The card identifies the station and local observation time.
 
 Airline cards supplement bundled names and flight codes with adsbdb online airline lookups. Verified local corrections take precedence. Successful identities are cached for seven days, with an offline fallback retained for up to 30 days; failed requests keep the existing display. Lookups are paced and coalesced across cards. Airline logos remain bundled separately.
