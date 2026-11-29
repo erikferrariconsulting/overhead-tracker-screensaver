@@ -43,9 +43,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
     private var lifecycleObservers = Set<AnyCancellable>()
     private var requestSequence = 0
     private var currentFlights: [Flight] = []
-    private let locationManager = LocationManager()
     private var locationReady = false
-    private var resolvingLocation = false
     private var referenceReady = false
     private var preparingReferences = false
     private var referenceDataTask: Task<Void, Never>?
@@ -113,7 +111,6 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
 
     private func stopRefreshLoop() {
         requestSequence += 1
-        resolvingLocation = false
         locationReady = false
         referenceDataTask?.cancel()
         preparingReferences = false
@@ -152,7 +149,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
     }
 
     private func triggerMapSnapshot(width: CGFloat, height: CGFloat) {
-        guard width > 0, height > 0, referenceReady, previewMode || locationReady else { return }
+        guard width > 0, height > 0, referenceReady, locationReady else { return }
         snapshotSequence += 1
         let snapshotID = snapshotSequence
         mapSnapshotter?.cancel()
@@ -246,7 +243,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
 
         weak let weakSelf = self
         
-        let settingsView = SettingsView(presentAsDraftSheet: true) {
+        let settingsView = SettingsView(presentAsDraftSheet: true, allowsAutomaticLocation: false) {
             weakSelf?.dismissConfigureSheet()
         }
         .frame(width: 380, height: 520)
@@ -296,7 +293,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
     private func startRefreshLoopIfNeeded() {
         screensaverLogger.info("startup window=\(self.window != nil) sleeping=\(self.isSleeping) animating=\(self.isAnimating) references=\(self.referenceReady) preparing=\(self.preparingReferences)")
         guard window != nil, !isSleeping, isAnimating || previewMode else { return }
-        guard rotationTimer == nil, !resolvingLocation else { return }
+        guard rotationTimer == nil else { return }
         if !referenceReady {
             guard !preparingReferences else { return }
             preparingReferences = true
@@ -313,28 +310,17 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
         }
         let settings = SettingsManager.shared
         viewModel.geofenceRadiusKm = Double(settings.radiusNm) * 1.852
-        if !previewMode, settings.locationMode == .gps, !locationReady {
-            resolvingLocation = true
-            let locationID = requestSequence
-            locationManager.requestLocation { [weak self] coordinate in
-                guard let self, self.requestSequence == locationID else { return }
-                self.resolvingLocation = false
-                guard let coordinate else {
-                    self.viewModel.state = .offline(message: "Location unavailable. Choose custom coordinates in Screen Saver Options.")
-                    return
-                }
-                self.viewModel.homeLatitude = coordinate.latitude
-                self.viewModel.homeLongitude = coordinate.longitude
-                self.locationReady = true
-                self.startRefreshLoopIfNeeded()
-            }
+        guard let query = settings.screensaverQuery else {
+            stopRefreshLoop()
+            viewModel.mapSnapshot = nil
+            viewModel.backgroundImage = nil
+            viewModel.state = .locationRequired
+            screensaverLogger.info("Custom screen saver location required; no feed request started")
             return
         }
-        if previewMode || settings.locationMode == .custom {
-            viewModel.homeLatitude = settings.latitude
-            viewModel.homeLongitude = settings.longitude
-            locationReady = true
-        }
+        viewModel.homeLatitude = query.latitude
+        viewModel.homeLongitude = query.longitude
+        locationReady = true
         triggerMapSnapshot(width: bounds.width, height: bounds.height)
 
         if previewMode {

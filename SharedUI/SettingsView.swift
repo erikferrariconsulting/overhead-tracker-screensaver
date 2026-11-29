@@ -4,7 +4,8 @@ import Combine
 import AirAboveScreensaverCore
 
 @MainActor
-private struct SettingsDraft {
+struct SettingsDraft {
+    private(set) var requiresCoordinateEntry: Bool
     var locationMode: LocationMode
     var latitude: Double
     var longitude: Double
@@ -13,8 +14,9 @@ private struct SettingsDraft {
     var rotationInterval: Double
     var mapStyle: RadarMapStyle
 
-    init(settings: SettingsManager) {
-        locationMode = settings.locationMode
+    init(settings: SettingsManager, allowsAutomaticLocation: Bool = true) {
+        requiresCoordinateEntry = !allowsAutomaticLocation && settings.locationMode != .custom
+        locationMode = allowsAutomaticLocation ? settings.locationMode : .custom
         latitude = settings.latitude
         longitude = settings.longitude
         radiusNm = settings.radiusNm
@@ -23,7 +25,18 @@ private struct SettingsDraft {
         mapStyle = settings.mapStyle
     }
 
-    func apply(to settings: SettingsManager) {
+    @discardableResult
+    mutating func acceptCoordinates(latitude: Double, longitude: Double) -> Bool {
+        guard SettingsManager.validLatitude(latitude), SettingsManager.validLongitude(longitude) else { return false }
+        self.latitude = latitude
+        self.longitude = longitude
+        requiresCoordinateEntry = false
+        return true
+    }
+
+    @discardableResult
+    func apply(to settings: SettingsManager) -> Bool {
+        guard !requiresCoordinateEntry else { return false }
         settings.locationMode = locationMode
         settings.latitude = latitude
         settings.longitude = longitude
@@ -31,6 +44,7 @@ private struct SettingsDraft {
         settings.refreshInterval = refreshInterval
         settings.rotationInterval = rotationInterval
         settings.mapStyle = mapStyle
+        return true
     }
 }
 
@@ -97,12 +111,14 @@ public struct SettingsView: View {
     @State private var showSearchList = false
     
     private let presentAsDraftSheet: Bool
+    private let allowsAutomaticLocation: Bool
     var onDismiss: (() -> Void)? = nil
 
-    public init(presentAsDraftSheet: Bool = false, onDismiss: (() -> Void)? = nil) {
+    public init(presentAsDraftSheet: Bool = false, allowsAutomaticLocation: Bool = true, onDismiss: (() -> Void)? = nil) {
         self.presentAsDraftSheet = presentAsDraftSheet
+        self.allowsAutomaticLocation = allowsAutomaticLocation
         self.onDismiss = onDismiss
-        _draft = State(initialValue: SettingsDraft(settings: SettingsManager.shared))
+        _draft = State(initialValue: SettingsDraft(settings: SettingsManager.shared, allowsAutomaticLocation: allowsAutomaticLocation))
     }
 
     private var locationModeBinding: Binding<LocationMode> {
@@ -165,10 +181,11 @@ public struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             if presentAsDraftSheet {
-                draft = SettingsDraft(settings: settings)
+                draft = SettingsDraft(settings: settings, allowsAutomaticLocation: allowsAutomaticLocation)
             }
-            latText = String(format: "%.5f", presentAsDraftSheet ? draft.latitude : settings.latitude)
-            lonText = String(format: "%.5f", presentAsDraftSheet ? draft.longitude : settings.longitude)
+            let needsEntry = presentAsDraftSheet && draft.requiresCoordinateEntry
+            latText = needsEntry ? "" : String(format: "%.5f", presentAsDraftSheet ? draft.latitude : settings.latitude)
+            lonText = needsEntry ? "" : String(format: "%.5f", presentAsDraftSheet ? draft.longitude : settings.longitude)
             searchFieldFocused = presentAsDraftSheet && locationModeBinding.wrappedValue == .custom
         }
         .onChange(of: locationModeBinding.wrappedValue) { _, newValue in
@@ -191,8 +208,26 @@ public struct SettingsView: View {
 
     private func commitCoordinates() {
         guard coordinatesAreValid, let latitude = Double(latText), let longitude = Double(lonText) else { return }
-        latitudeBinding.wrappedValue = latitude
-        longitudeBinding.wrappedValue = longitude
+        if presentAsDraftSheet {
+            draft.acceptCoordinates(latitude: latitude, longitude: longitude)
+        } else {
+            latitudeBinding.wrappedValue = latitude
+            longitudeBinding.wrappedValue = longitude
+        }
+    }
+
+    @ViewBuilder
+    private var locationModeControl: some View {
+        if allowsAutomaticLocation {
+            Picker("Location Mode", selection: locationModeBinding) {
+                Text("Automatic (GPS)").tag(LocationMode.gps)
+                Text("Custom Coords").tag(LocationMode.custom)
+            }
+            .pickerStyle(.segmented)
+        } else {
+            Text("Choose a fixed location for your screen saver. Automatic location is available in the AirAbove app.")
+                .font(.caption)
+        }
     }
 
     private var nativeSheetBody: some View {
@@ -208,11 +243,7 @@ public struct SettingsView: View {
                         Text("Radar Location")
                             .font(.headline)
 
-                        Picker("Location Mode", selection: locationModeBinding) {
-                            Text("Automatic (GPS)").tag(LocationMode.gps)
-                            Text("Custom Coords").tag(LocationMode.custom)
-                        }
-                        .pickerStyle(.segmented)
+                        locationModeControl
 
                         if locationModeBinding.wrappedValue == .custom {
                             VStack(alignment: .leading, spacing: 10) {
@@ -255,7 +286,7 @@ public struct SettingsView: View {
                                         Text("Latitude")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                        TextField("-33.77490", text: $latText)
+                                        TextField("−90…90", text: $latText)
                                             .textFieldStyle(.roundedBorder)
                                             .onSubmit { commitCoordinates() }
                                     }
@@ -264,7 +295,7 @@ public struct SettingsView: View {
                                         Text("Longitude")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                        TextField("151.28783", text: $lonText)
+                                        TextField("−180…180", text: $lonText)
                                             .textFieldStyle(.roundedBorder)
                                             .onSubmit { commitCoordinates() }
                                     }
@@ -419,11 +450,7 @@ public struct SettingsView: View {
                             .foregroundStyle(.orange.opacity(0.8))
                             .tracking(1.5)
                         
-                        Picker("Location Mode", selection: locationModeBinding) {
-                            Text("Automatic (GPS)").tag(LocationMode.gps)
-                            Text("Custom Coords").tag(LocationMode.custom)
-                        }
-                        .pickerStyle(.segmented)
+                        locationModeControl
 
                         if locationModeBinding.wrappedValue == .custom {
                             VStack(alignment: .leading, spacing: 10) {
@@ -494,7 +521,7 @@ public struct SettingsView: View {
                                         Text("Latitude")
                                             .font(.system(size: 10, weight: .bold))
                                             .foregroundStyle(.white.opacity(0.6))
-                                            TextField("-33.77490", text: $latText)
+                                            TextField("−90…90", text: $latText)
                                                 .textFieldStyle(.roundedBorder)
                                                 .onSubmit { commitCoordinates() }
                                     }
@@ -503,7 +530,7 @@ public struct SettingsView: View {
                                         Text("Longitude")
                                             .font(.system(size: 10, weight: .bold))
                                             .foregroundStyle(.white.opacity(0.6))
-                                            TextField("151.28783", text: $lonText)
+                                            TextField("−180…180", text: $lonText)
                                                 .textFieldStyle(.roundedBorder)
                                                 .onSubmit { commitCoordinates() }
                                     }
@@ -655,8 +682,7 @@ public struct SettingsView: View {
             DispatchQueue.main.async {
                 if presentAsDraftSheet {
                     draft.locationMode = .custom
-                    draft.latitude = coordinate.latitude
-                    draft.longitude = coordinate.longitude
+                    draft.acceptCoordinates(latitude: coordinate.latitude, longitude: coordinate.longitude)
                 } else {
                     settings.locationMode = .custom
                     settings.latitude = coordinate.latitude

@@ -54,7 +54,7 @@ policy. No security setting was weakened. Developer ID notarization resolved it.
   Intel support and its runtime test gate were subsequently dropped. The universal
   candidate above is historical; future releases contain arm64 code only.
 - Multiple displays: this machine has one display.
-- Sustained full-screen rendering, host GPS outcome, sleep/wake, long sessions,
+- Sustained full-screen rendering, sleep/wake, long sessions,
   and network loss/recovery in the installed Apple host.
 - Clean download/install on another machine and offline assessment of an extracted
   standalone saver. The enclosing app's stapled ticket validates; stapling the
@@ -74,3 +74,5 @@ A fresh preference export exactly matches the original backup.
 4. Confirm all four values remain. Cancel a different draft and confirm it is discarded.
 5. Start the screen saver and confirm the live feed uses the saved location.
 6. Restore the user's original preferences and screen saver selection.
+
+The later [fixed-location validation](fixed-location-validation-2026-11-29.md) supersedes the host GPS requirement and documents the sandbox preference backup limitation.

@@ -3,6 +3,24 @@ import Combine
 @testable import AirAboveScreensaverCore
 
 final class FlightFeedRequestTests: XCTestCase {
+    @MainActor func testScreensaverRequiresExplicitCustomLocationInsteadOfGPSDefaults() throws {
+        let suite = "AirAbove.Tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertEqual(settings.locationMode, .gps)
+        XCTAssertNil(settings.screensaverQuery, "Default Sydney coordinates are not a chosen saver location")
+        settings.latitude = 51.5
+        settings.longitude = -0.1
+        XCTAssertNil(settings.screensaverQuery, "Stale coordinates in legacy GPS mode must not be used")
+        settings.locationMode = .custom
+        let query = try XCTUnwrap(settings.screensaverQuery)
+        XCTAssertEqual(query.latitude, 51.5)
+        XCTAssertEqual(query.longitude, -0.1)
+        settings.locationMode = .gps
+        XCTAssertNil(settings.screensaverQuery)
+    }
+
     func testDirectRequestContainsNoCredentials() throws {
         let query = try FlightQuery(latitude: -33.853, longitude: 151.141, radiusNm: 45)
         let request = FlightFeedRequest.request(for: query)

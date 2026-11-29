@@ -51,4 +51,4 @@ The real project was not modified for those negative checks.
 Fresh full verification passes 112 XCTest tests, Release compilation, arm64,
 header/link and resource packaging checks. No runtime feature or native version
 metadata changes are required by this follow-up. This does not claim completion
-of the separate installed-host GPS, full-screen or supported-runtime release gates.
+of the separate companion GPS, installed-host full-screen or supported-runtime release gates.

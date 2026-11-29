@@ -25,7 +25,8 @@ try MainActor.assumeIsolated {
     precondition(NSClassFromString("XCTestCase") != nil)
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
-    SettingsManager.shared.locationMode = .custom
+    let unconfigured = ProcessInfo.processInfo.environment["AIRABOVE_SMOKE_UNCONFIGURED"] == "1"
+    SettingsManager.shared.locationMode = unconfigured ? .gps : .custom
     SettingsManager.shared.latitude = -33.8
     SettingsManager.shared.longitude = 151.2
     if let radius = ProcessInfo.processInfo.environment["AIRABOVE_SMOKE_RADIUS_NM"].flatMap(Int.init) {
@@ -37,7 +38,7 @@ try MainActor.assumeIsolated {
         fatalError("Missing standalone screensaver")
     }
     try bundle.loadAndReturnError()
-    guard let saver = AirAboveCreateSaver(NSRect(x: 0, y: 0, width: 1000, height: 700), true) else {
+    guard let saver = AirAboveCreateSaver(NSRect(x: 0, y: 0, width: 1000, height: 700), !unconfigured) else {
         fatalError("Cannot instantiate the screensaver")
     }
     let window = NSWindow(contentRect: saver.frame, styleMask: [.titled], backing: .buffered, defer: false)

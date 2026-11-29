@@ -195,6 +195,10 @@ public struct CardOverlayView: View {
         case .loading:
             LoadingStatusView()
                 .transition(.opacity.combined(with: .scale(scale: 0.95)))
+        case .locationRequired:
+            StatusView(title: "CHOOSE A LOCATION",
+                detail: "Open Screen Saver Options to search for a location or enter coordinates. Automatic location is available in the AirAbove app.")
+                .transition(.opacity.combined(with: .scale(scale: 0.95)))
         case .noFlights:
             NoFlightsStatusView()
                 .transition(.opacity.combined(with: .scale(scale: 0.95)))

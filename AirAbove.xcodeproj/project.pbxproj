@@ -813,8 +813,6 @@
 				DEVELOPMENT_TEAM = KMRQ76B22J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = AirAbove;
-				INFOPLIST_KEY_NSLocationUsageDescription = "AirAbove uses your location to display flights in your local airspace.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "AirAbove uses your location to display flights in your local airspace.";
 				INFOPLIST_KEY_NSPrincipalClass = AirAboveScreensaverView;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -845,8 +843,6 @@
 				DEVELOPMENT_TEAM = KMRQ76B22J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = AirAbove;
-				INFOPLIST_KEY_NSLocationUsageDescription = "AirAbove uses your location to display flights in your local airspace.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "AirAbove uses your location to display flights in your local airspace.";
 				INFOPLIST_KEY_NSPrincipalClass = AirAboveScreensaverView;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

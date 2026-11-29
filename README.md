@@ -84,7 +84,7 @@ regressions, aircraft classification checks and native before/after results.
 
 For a signed release, open AirAbove, select Settings, choose your location/range, and use the Install tab to install the embedded `AirAbove.saver` through macOS System Settings. Alternatively open the built `AirAbove.saver` directly. The installer stages a fresh copy in its own Downloads subdirectory, preserves quarantine/signing metadata, and never deletes an existing download. Public releases require Developer ID signing and notarization.
 
-The app and screensaver currently keep their settings in their respective host preference domains. Configure the screensaver through its Screen Saver Options sheet; do not assume app settings are shared across sandbox containers. GPS failure or denial asks for custom coordinates instead of falling back to Sydney. Enter custom coordinates and press Return or Apply; invalid values are kept out of live settings. Preview uses clearly labelled sample aircraft. The running screensaver fetches live positions.
+The app and screensaver keep settings in their respective host preference domains. The companion app supports GPS and custom coordinates. The screen saver uses a fixed location chosen in Screen Saver Options; search for a place or enter coordinates and press OK. Old GPS-mode saver preferences show a location-required message and blank options fields until you choose a location. Cancel preserves those preferences, and no default Sydney feed is started. Existing custom saver locations are retained. Do not assume app settings are shared across sandbox containers. Once configured, Preview uses clearly labelled sample aircraft and the running saver fetches live positions.
 
 Existing private tester token files are no longer read and are left untouched. Older proxy-dependent builds require replacement; the backend retirement is recorded in [the retirement notes](docs/cloudflare-retirement.md). This client change does not modify infrastructure.
 
@@ -92,11 +92,11 @@ Existing private tester token files are no longer read and are left untouched. O
 
 The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented for code review. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Historical backend changes are recorded separately in [the retirement notes](docs/cloudflare-retirement.md).
 
-The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy; a new signed export is required before distribution.
+The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy. The [fixed-location validation report](docs/fixed-location-validation-2026-11-29.md) records the newer local arm64 notarized candidate and installed controls; it has not been published as a release.
 
 The [provider validation report](docs/provider-validation-2026-11-29.md) records airline cancellation checks and the HTTP cache-age fix, including rejection of expired responses when the provider's Date header is missing or malformed.
 
-The [location and settings validation report](docs/location-validation-2026-11-29.md) covers coalesced GPS requests, invalid-result rejection and timeout cleanup. Installed screensaver GPS authorization and sandbox behavior remain unverified.
+The [location and settings validation report](docs/location-validation-2026-11-29.md) covers the companion app's coalesced GPS requests, invalid-result rejection and timeout cleanup. The saver deliberately uses a fixed location because its Apple-provided sandboxed host cannot inherit the app's GPS permission.
 
 Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
 
