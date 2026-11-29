@@ -4,7 +4,8 @@ import CoreFoundation
 /// Adapter for the provider's readsb-compatible response. Never trust `dst` units
 /// or positions from a different query: distance and geofencing are computed here.
 public enum AdsbLolResponse {
-    public static func decode(_ data: Data, query: FlightQuery, receivedAt: Date, serverDate: Date? = nil) throws -> FlightFeedSnapshot {
+    public static func decode(_ data: Data, query: FlightQuery, receivedAt: Date, serverDate: Date? = nil, cacheAge: TimeInterval = 0) throws -> FlightFeedSnapshot {
+        guard cacheAge.isFinite, cacheAge >= 0 else { throw FlightFeedError.invalidResponse }
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let aircraft = root["ac"] as? [Any],
               let timestamp = number(root["now"]), timestamp > 0 else {
@@ -17,9 +18,11 @@ public enum AdsbLolResponse {
         let providerDate = Date(timeIntervalSince1970: timestamp / 1000)
         // The HTTP Date header and payload share the provider's clock. Preserve
         // response age while translating timestamps onto the local clock.
-        let referenceDate = serverDate ?? receivedAt
+        let referenceDate = serverDate?.addingTimeInterval(cacheAge) ?? receivedAt
         guard providerDate.timeIntervalSince(referenceDate) <= 30 else { throw FlightFeedError.invalidResponse }
-        let responseAge = max(0, referenceDate.timeIntervalSince(providerDate))
+        // Without Date, Age still provides a lower bound. The local/payload
+        // difference may already include that cache time, so do not add it twice.
+        let responseAge = max(cacheAge, referenceDate.timeIntervalSince(providerDate))
         let generatedAt = receivedAt.addingTimeInterval(-responseAge)
         guard responseAge < FlightFeedSnapshot.maximumAge else {
             throw FlightFeedError.staleResponse

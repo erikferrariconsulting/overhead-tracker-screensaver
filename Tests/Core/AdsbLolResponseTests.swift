@@ -124,6 +124,29 @@ final class AdsbLolResponseTests: XCTestCase {
         XCTAssertThrowsError(try AdsbLolResponse.decode(data, query: query, receivedAt: now, serverDate: now.addingTimeInterval(60)))
     }
 
+    func testHTTPCacheAgeExpiresIndividualPositionsWithoutDate() throws {
+        var aircraft = row
+        aircraft["seen_pos"] = 45
+        let data = try JSONSerialization.data(withJSONObject: ["ac": [aircraft], "now": now.timeIntervalSince1970 * 1000])
+        let query = try FlightQuery(latitude: 0, longitude: 0, radiusNm: 20)
+        let fresh = try AdsbLolResponse.decode(data, query: query, receivedAt: now, cacheAge: 10)
+        XCTAssertEqual(fresh.flights.first?.positionUpdatedAt, now.addingTimeInterval(-55))
+        let expired = try AdsbLolResponse.decode(data, query: query, receivedAt: now, cacheAge: 15)
+        XCTAssertTrue(expired.flights.isEmpty, "45-second position plus 15-second cache age is expired")
+    }
+
+    func testDecoderRejectsInvalidCacheAge() throws {
+        let query = try FlightQuery(latitude: 0, longitude: 0, radiusNm: 20)
+        let data = try JSONSerialization.data(withJSONObject: ["ac": [], "now": now.timeIntervalSince1970 * 1000])
+        for age in [-1, Double.nan, .infinity, -.infinity] {
+            XCTAssertThrowsError(try AdsbLolResponse.decode(data, query: query, receivedAt: now, cacheAge: age)) {
+                guard case FlightFeedError.invalidResponse = $0 else {
+                    return XCTFail("Unexpected error: \($0)")
+                }
+            }
+        }
+    }
+
     func testEnvelopeMustBeValidAndFresh() throws {
         let query = try FlightQuery(latitude: 0, longitude: 0, radiusNm: 20)
         for json in ["{}", "{\"ac\":[]}", "{\"ac\":null,\"now\":1789640499000}"] {

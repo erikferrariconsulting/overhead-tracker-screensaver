@@ -319,6 +319,60 @@ final class FlightFeedServiceTests: XCTestCase {
         catch FlightFeedError.staleResponse {}
     }
 
+    func testHTTPAgeStillExpiresCachedResponsesWithoutAValidDateHeader() async throws {
+        let receivedAt = Date(timeIntervalSince1970: 1_789_640_499)
+        let body = "{\"ac\":[],\"now\":1789640499000}"
+        for date in [nil, "not an HTTP date"] as [String?] {
+            var headers = ["Age": "60"]
+            if let date { headers["Date"] = date }
+            let session = TestHTTPProtocol.session(status: 200, body: body, headers: headers)
+            let client = AdsbLolClient(session: session, now: { receivedAt })
+            do {
+                _ = try await client.fetch(query)
+                XCTFail("A missing Date must not erase the cache's 60-second age")
+            } catch FlightFeedError.staleResponse {}
+        }
+    }
+
+    func testHTTPAgeWithoutDateIsAMinimumRatherThanAddedTwice() async throws {
+        let receivedAt = Date(timeIntervalSince1970: 1_789_640_499)
+        for payloadAge in [0.0, 20.0, 40.0] {
+            let body = "{\"ac\":[],\"now\":\((receivedAt.timeIntervalSince1970 - payloadAge) * 1000)}"
+            let session = TestHTTPProtocol.session(status: 200, body: body, headers: ["Age": "20"])
+            let client = AdsbLolClient(session: session, now: { receivedAt })
+            let snapshot = try await client.fetch(query)
+            XCTAssertEqual(snapshot.generatedAt, receivedAt.addingTimeInterval(-max(payloadAge, 20)))
+            XCTAssertTrue(snapshot.isStale)
+        }
+    }
+
+    func testHTTPDateAndCacheAgeIncludePayloadGenerationDelay() async throws {
+        let receivedAt = Date(timeIntervalSince1970: 1_789_640_499)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .gmt
+        format.dateFormat = "EEE, dd MMM yyyy HH:mm:ss z"
+        let headers = ["Date": format.string(from: receivedAt), "Age": "20"]
+        let body = "{\"ac\":[],\"now\":\((receivedAt.timeIntervalSince1970 - 10) * 1000)}"
+        let session = TestHTTPProtocol.session(status: 200, body: body, headers: headers)
+        for skew in [-3600.0, 3600.0] {
+            let localTime = receivedAt.addingTimeInterval(skew)
+            let client = AdsbLolClient(session: session, now: { localTime })
+            let snapshot = try await client.fetch(query)
+            XCTAssertEqual(snapshot.generatedAt, localTime.addingTimeInterval(-30))
+        }
+    }
+
+    func testInvalidHTTPCacheAgesAreRejected() async throws {
+        for age in ["-1", "NaN", "Inf", "garbage"] {
+            let session = TestHTTPProtocol.session(status: 200,
+                body: "{\"ac\":[],\"now\":1789640499000}", headers: ["Age": age])
+            let client = AdsbLolClient(session: session, now: { Date(timeIntervalSince1970: 1_789_640_499) })
+            do { _ = try await client.fetch(query); XCTFail("Invalid Age: \(age)") }
+            catch FlightFeedError.invalidResponse {}
+        }
+    }
+
     func testHTTPClientRejectsMalformedSuccessInsteadOfNoFlights() async throws {
         let client = AdsbLolClient(session: TestHTTPProtocol.session(status: 200, body: "{}"))
         do { _ = try await client.fetch(query); XCTFail() }

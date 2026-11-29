@@ -32,12 +32,13 @@ public struct AdsbLolClient: FlightFetching {
             throw FlightFeedError.httpStatus(http.statusCode, retryAfter: Self.retryAfter(http, now: now()))
         }
         guard data.count <= 5_000_000 else { throw FlightFeedError.invalidResponse }
-        var serverDate = http.value(forHTTPHeaderField: "Date").flatMap(Self.httpDate)
+        let serverDate = http.value(forHTTPHeaderField: "Date").flatMap(Self.httpDate)
+        var cacheAge: TimeInterval = 0
         if let ageHeader = http.value(forHTTPHeaderField: "Age") {
             guard let age = Double(ageHeader), age.isFinite, age >= 0 else { throw FlightFeedError.invalidResponse }
-            if let date = serverDate { serverDate = date.addingTimeInterval(age) }
+            cacheAge = age
         }
-        let snapshot = try AdsbLolResponse.decode(data, query: query, receivedAt: now(), serverDate: serverDate)
+        let snapshot = try AdsbLolResponse.decode(data, query: query, receivedAt: now(), serverDate: serverDate, cacheAge: cacheAge)
         return FlightFeedSnapshot(flights: snapshot.flights, generatedAt: snapshot.generatedAt,
                                   isStale: snapshot.isStale, source: useAdsbFi ? "adsb.fi" : "ADSB.lol")
     }
