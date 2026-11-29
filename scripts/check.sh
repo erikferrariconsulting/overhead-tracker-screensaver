@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./scripts/check-workspace.sh
+python3 scripts/check-project.py
 
 # An explicit per-process selection also works when xcode-select points at CLT.
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -45,7 +46,17 @@ for product in ("AirAbove.app", "AirAbove.saver"):
         count += 1
     if not count:
         raise SystemExit(f"No Mach-O binaries found in {product}")
+    for headers in (products / product).rglob("*.framework/Versions/*/Headers"):
+        raise SystemExit(f"Framework headers were shipped: {headers}")
+    for headers in (products / product).rglob("*.framework/Headers"):
+        raise SystemExit(f"Framework headers were shipped: {headers}")
     print(f"Verified Apple silicon only: {product} ({count} Mach-O binaries)")
+app_links = subprocess.check_output(
+    ["xcrun", "otool", "-L", str(products / "AirAbove.app/Contents/MacOS/AirAbove")], text=True
+)
+if "/ScreenSaver.framework/" in app_links:
+    raise SystemExit("App executable directly links ScreenSaver.framework")
+print("Verified host boundaries: no shipped framework headers or direct app ScreenSaver link")
 PY
 
 # Verify manifests and notices are shipped, not merely present in the source tree.
