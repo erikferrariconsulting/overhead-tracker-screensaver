@@ -54,7 +54,7 @@ existing cache, shared UI, CSV, preview, packaging and native smoke tests as
 supporting evidence. Historical implementation details remain in
 [audit-fixes-2026-11-29.md](audit-fixes-2026-11-29.md).
 
-These checks do not replace the remaining installed-host GPS, sustained
+These checks do not replace the remaining companion GPS, sustained
 full-screen, sleep/wake, multiple-display or macOS 14 runtime release gates.
 
 Fresh `scripts/check.sh` verification passes 112 tests with zero failures, the

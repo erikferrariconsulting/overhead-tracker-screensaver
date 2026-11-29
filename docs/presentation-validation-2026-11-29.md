@@ -45,7 +45,7 @@ The invalid-geometry regression failed before this guard, including NaN outputs.
   populated statistics. Invalid homes are rejected.
 - `AIRABOVE_SMOKE_RADIUS_NM=1` reproduces the minimum-range case in the native
   harness. XCTest isolates preferences, so this does not change user settings.
-- All 116 XCTest tests pass. Separate installed-host GPS, sustained full-screen,
+- All 116 XCTest tests pass. Separate companion GPS, sustained full-screen,
   sleep/wake, multi-display and macOS 14 runtime checks remain release gates.
 
 Native before/after inspection at 1 NM confirmed the old preview showed zero

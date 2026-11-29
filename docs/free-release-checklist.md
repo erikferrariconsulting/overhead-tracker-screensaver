@@ -95,6 +95,6 @@ This evidence supplements the historical September results above. Subsequent [in
 
 Future releases support Apple silicon only (arm64), with the macOS 14 deployment target retained. Intel runtime testing is no longer a release gate. Earlier universal artifacts and validation entries are historical and do not describe the current support policy. `scripts/check.sh` verifies the architecture of every shipped Mach-O binary, including embedded frameworks and the saver.
 
-Fresh verification passed 100 tests and the Release build. Architecture inspection confirmed all six Mach-O binaries in the app (including its embedded saver) and all three in the standalone saver contain only arm64. The earlier notarized universal ZIP remains a historical artifact; this architecture change has not yet been exported as a new signed distribution build.
+Fresh verification passed 100 tests and the Release build. Architecture inspection confirmed all six Mach-O binaries in the app (including its embedded saver) and all three in the standalone saver contain only arm64. The earlier notarized universal ZIP remains a historical artifact. A subsequent arm64 fixed-location candidate was signed, notarized and installed locally; see the [fixed-location validation](fixed-location-validation-2026-11-29.md). It has not been published as a release.
 
 Issue #2 uses the [fixed-location policy](fixed-location-validation-2026-11-29.md): GPS is available in the companion app; the saver requires an explicitly saved location.

@@ -92,7 +92,7 @@ Existing private tester token files are no longer read and are left untouched. O
 
 The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented for code review. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Historical backend changes are recorded separately in [the retirement notes](docs/cloudflare-retirement.md).
 
-The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy; a new signed export is required before distribution.
+The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy. The [fixed-location validation report](docs/fixed-location-validation-2026-11-29.md) records the newer local arm64 notarized candidate and installed controls; it has not been published as a release.
 
 The [provider validation report](docs/provider-validation-2026-11-29.md) records airline cancellation checks and the HTTP cache-age fix, including rejection of expired responses when the provider's Date header is missing or malformed.
 
