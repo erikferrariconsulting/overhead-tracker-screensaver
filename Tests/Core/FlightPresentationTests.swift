@@ -15,6 +15,10 @@ final class FlightPresentationTests: XCTestCase {
         XCTAssertFalse(flight("AM", -33.8, 151.2).isAustralianAmbulance)
         XCTAssertFalse(flight("AM12A", -33.8, 151.2).isAustralianAmbulance)
         XCTAssertFalse(flight("AM１２", -33.8, 151.2).isAustralianAmbulance)
+        for (latitude, longitude) in [(40.7, -74.0), (35.7, 139.7), (-33.4, -70.7),
+                                       (-41.3, 174.8), (Double.nan, 151.2), (-33.8, Double.infinity)] {
+            XCTAssertFalse(flight("AM123", latitude, longitude).isAustralianAmbulance)
+        }
     }
 
     func testMapProjectionMatchesCenteredAspectFillDuringResize() {
@@ -24,6 +28,28 @@ final class FlightPresentationTests: XCTestCase {
         XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 250, y: 500), snapshotSize: source, viewport: viewport), .zero)
         XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 750, y: 0), snapshotSize: source, viewport: viewport), CGPoint(x: 500, y: 500))
         XCTAssertEqual(MapSnapshotProjection.project(.zero, snapshotSize: .zero, viewport: viewport), .zero)
+    }
+
+    func testMapProjectionRejectsInvalidGeometry() {
+        let valid = CGSize(width: 500, height: 500)
+        for size in [CGSize.zero, CGSize(width: 0, height: 500),
+                     CGSize(width: -1, height: 500), CGSize(width: CGFloat.infinity, height: 500),
+                     CGSize(width: 500, height: CGFloat.nan)] {
+            XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 250, y: 250), snapshotSize: size, viewport: valid), .zero)
+            XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 250, y: 250), snapshotSize: valid, viewport: size), .zero)
+        }
+    }
+
+    func testMapProjectionTracksPortraitAndLandscapeCropping() {
+        let source = CGSize(width: 500, height: 500)
+        let landscape = CGSize(width: 1000, height: 250)
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 250, y: 250), snapshotSize: source, viewport: landscape), CGPoint(x: 500, y: 125))
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 0, y: 312.5), snapshotSize: source, viewport: landscape), .zero)
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 500, y: 187.5), snapshotSize: source, viewport: landscape), CGPoint(x: 1000, y: 250))
+        let portrait = CGSize(width: 250, height: 1000)
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 250, y: 250), snapshotSize: source, viewport: portrait), CGPoint(x: 125, y: 500))
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 187.5, y: 500), snapshotSize: source, viewport: portrait), .zero)
+        XCTAssertEqual(MapSnapshotProjection.project(CGPoint(x: 312.5, y: 0), snapshotSize: source, viewport: portrait), CGPoint(x: 250, y: 1000))
     }
 
     func testRouteLabelsPreserveCityInsteadOfReplacingItWithAirportName() {
