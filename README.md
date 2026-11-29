@@ -78,6 +78,8 @@ The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-1
 
 The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy; a new signed export is required before distribution.
 
+The [provider validation report](docs/provider-validation-2026-11-29.md) records airline cancellation checks and the HTTP cache-age fix, including rejection of expired responses when the provider's Date header is missing or malformed.
+
 Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
 
 ## Local caches
