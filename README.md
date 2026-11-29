@@ -28,6 +28,14 @@ The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimu
 
 This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon, and rejects any shipped Mach-O binary that is not arm64-only. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
 
+Workspace hygiene is checked before building. Run `./scripts/check-workspace.sh`
+for that check alone. Build output belongs in the ignored root `build/` directory
+(including `build/releases/` for local archives/exports), or outside the checkout
+using `AIRABOVE_DERIVED_DATA`. `.DS_Store`, DerivedData, Swift package output and
+root `debug_runner` binaries must stay out of Git. Existing local artifacts are
+left in place; the check never deletes them. The tracked `debug_runner.swift` is
+source, not a generated binary, and is retained along with fixtures and build inputs.
+
 By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
 
 ```bash
