@@ -1,71 +1,83 @@
-# AirAbove macOS Screensaver
+# AirAbove macOS App and Screensaver
 
-Real-time aircraft tracking screensaver for macOS. This screensaver answers: *"What planes are flying directly above me right now?"* by plotting live ADS-B aircraft positions, trajectories, and local airports onto a beautiful, dark-themed MapKit canvas.
+AirAbove is free to use. It shows nearby aircraft on a MapKit map with flight cards, routes, aircraft photos, and session statistics. No account, subscription, AirAbove API token, or Cloudflare Access credential is required.
 
-It is part of the [AirAbove](https://airabove.com) system.
+## Data and privacy
 
----
+The app and screensaver download aircraft positions directly from [ADSB.lol](https://www.adsb.lol/docs/open-data/api/) with [adsb.fi](https://adsb.fi) as a failure fallback, and look up routes directly with [adsbdb](https://www.adsbdb.com/). Neither uses the AirAbove flight proxy. The active source is shown on the map. adsb.fi is restricted to personal, non-commercial use. ADSB.lol aircraft data is attributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Airport and airline reference data comes from bundled Swift packages; aircraft photos use Planespotters.net standard thumbnails first, with exact-aircraft Wikimedia Commons matches as fallback. Photographer credits link to the original photo. Generic aircraft-type pictures are not used. Planespotters thumbnails stay in memory for up to an hour; confirmed misses retry after 15 minutes. Maps and location search use Apple's services.
 
-## Features
+Providers receive your IP address and the information needed for each request: the selected map coordinates/radius, callsign, or aircraft artwork search. AirAbove does not send these requests through its own server or log coordinates and raw flight responses in its normal fetching path. Live positions are cached in memory; artwork is cached locally. Provider coverage, availability, and access policies can change. Free to use does not change this repository's source licensing.
 
-- **Live Aircraft Plotting:** Renders active flights in the local area dynamically.
-- **Flight Heading Direction:** The airplane icons automatically rotate to align their nose with the true bearing/heading direction.
-- **Yellow Trailing Paths:** Draws identical, solid yellow trailing lines behind all flights so you can see where they are coming from.
-- **Geofence Boundary Constraint:** Filters out any aircraft outside the circular geofence boundary so they are never featured on the info card.
-- **Airport Annotations:** Dynamically loads a global database of coordinates to plot and label local airports with their name and IATA/ICAO code (e.g., `Sydney (YSSY)`).
-- **Collision-Avoidance Info Card:** Shows detailed flight card specs (callsign, altitude, speed, distance, aircraft type, and route). The card dynamically slides to the left or right side of the screen to avoid overlapping the plane's current position.
-- **White Connector Anchor Line:** Draws a solid, semi-transparent white connector line directly from the featured plane to the flight information card.
+The default live refresh is 15 seconds, configurable from 15 to 60 seconds. Faster saved settings migrate to the supported range. A shared service coalesces requests across windows/displays in each process and limits location changes to the same request budget. Separate app and screensaver processes have independent budgets. There is no background daemon. Position fetching stops when the app is inactive or the screensaver stops, and on sleep.
 
----
+Rate limits respect Retry-After and use backoff. Feed freshness follows the provider response time. Each aircraft position expires independently after 60 seconds, so an old position cannot expire fresh traffic or suppress its route lookups. Missing routes or artwork do not block the live map. A successful empty response means no nearby aircraft; a failed response is displayed as unavailable.
 
-## Getting Started
+## Requirements
 
-### Requirements
-- macOS 14.0 or newer
-- Xcode 15.0 or newer (for building from source)
+- macOS 14.0 or newer to run. macOS 27 is the current build/test host.
+- Xcode 27 with the macOS 27 SDK to build.
+- Internet access for live data and maps.
 
-### Local Debugging & Testing
-You can run and preview the screensaver directly in a standard desktop window without installing it into macOS System Settings.
+The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimum OS. Both arm64 and x86_64 release binaries are built; runtime compatibility on older systems still needs release testing.
 
-First, ensure the core framework has been built by Xcode:
+## Build and verify
+
 ```bash
-xcodebuild build -scheme AirAboveCore
+./scripts/check.sh
 ```
 
-Then, compile the debug runner linking it against the framework with the correct runtime search path (`rpath`):
+This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon and Intel. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
+
+By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
+
 ```bash
-swiftc -parse-as-library \
-  -I ~/Library/Developer/Xcode/DerivedData/AirAbove-*/Build/Products/Debug \
-  -F ~/Library/Developer/Xcode/DerivedData/AirAbove-*/Build/Products/Debug \
-  -framework AirAboveScreensaverCore \
-  -Xlinker -rpath -Xlinker ~/Library/Developer/Xcode/DerivedData/AirAbove-*/Build/Products/Debug \
-  debug_runner.swift Screensaver/*.swift \
-  -o debug_runner
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+AIRABOVE_DERIVED_DATA=/tmp/airabove-sdk27 ./scripts/check.sh
 ```
 
-Run the compiled executable:
+For a single debug app build:
+
 ```bash
-./debug_runner
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+xcodebuild build -project AirAbove.xcodeproj -scheme AirAboveApp \
+  -configuration Debug -derivedDataPath build/sdk27 CODE_SIGNING_ALLOWED=NO
 ```
 
-### Running Unit Tests
-To run the project's unit tests:
+Use the `AirAboveApp` scheme for the companion app, `AirAbove` for the screensaver, and `AirAboveCore` for core tests. Build settings use `SDKROOT = macosx`; the verification script checks the actual resolved SDK rather than hard-coding a framework path.
+
+`Core/` owns models, validated preferences, location requests, network clients, and disk caches. `SharedUI/` builds the single `AirAboveUI.framework` used by both hosts, including shared resources and reference data. `Screensaver/` contains only the native screensaver host; `App/` contains the companion window and installer. Package requirements use exact revisions and all targets enable strict concurrency checking.
+
+After building, run the optional native smoke check in a logged-in graphical session:
+
 ```bash
-xcodebuild test -scheme AirAboveCore -destination 'platform=macOS'
+./scripts/smoke-saver.sh build/sdk27/Build/Products/Release
 ```
 
-### Building & Installing
-1. Open `AirAbove.xcodeproj` in Xcode.
-2. Select the `AirAbove` scheme and configure the build destination to **My Mac**.
-3. Build the project (`Product` -> `Build`, or `Cmd + B`).
-4. Xcode will generate the compiled bundle `AirAboveScreensaver.saver` inside the build products folder.
-5. Copy the `.saver` bundle to your User Screen Savers directory:
-   ```bash
-   rm -rf "$HOME/Library/Screen Savers/AirAboveScreensaver.saver"
-   cp -R ~/Library/Developer/Xcode/DerivedData/AirAbove-*/Build/Products/Release/AirAboveScreensaver.saver "$HOME/Library/Screen Savers/"
-   ```
-6. Force-restart the screensaver host engine to clear cached versions:
-   ```bash
-   killall -9 legacyScreenSaver
-   ```
-7. Open **System Settings** -> **Screen Saver** on your Mac to preview and select the screensaver.
+It loads the standalone saver with isolated test preferences, renders previews and settings into the products directory’s `Smoke/` folder, checks native sheet closure/recreation, and exercises stop/restart. It does not replace testing in Apple's installed ScreenSaver host.
+
+
+## Install and configure
+
+For a signed release, open AirAbove, select Settings, choose your location/range, and use the Install tab to install the embedded `AirAbove.saver` through macOS System Settings. Alternatively open the built `AirAbove.saver` directly. The installer stages a fresh copy in its own Downloads subdirectory, preserves quarantine/signing metadata, and never deletes an existing download. Public releases require Developer ID signing and notarization.
+
+The app and screensaver currently keep their settings in their respective host preference domains. Configure the screensaver through its Screen Saver Options sheet; do not assume app settings are shared across sandbox containers. GPS failure or denial asks for custom coordinates instead of falling back to Sydney. Enter custom coordinates and press Return or Apply; invalid values are kept out of live settings. Preview uses clearly labelled sample aircraft. The running screensaver fetches live positions.
+
+Existing private tester token files are no longer read and are left untouched. Older proxy-dependent builds require replacement; the backend retirement is recorded in [the retirement notes](docs/cloudflare-retirement.md). This client change does not modify infrastructure.
+
+## Release status
+
+The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented for code review. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Historical backend changes are recorded separately in [the retirement notes](docs/cloudflare-retirement.md).
+
+Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
+
+## Local caches
+
+Downloaded Commons artwork uses a 100 MB disk budget with expiry and least-recently-used eviction. Photo memory caching uses NSCache with a 64 MB cost budget and 256-entry count limit. Disk-loaded photos use the same memory cache. Artwork file I/O and serialization run on a dedicated actor; original image bytes are stored without main-thread PNG encoding. Known legacy artwork cache folders are removed on first use. All photo transfers disable HTTP caching, so Planespotters images are held only while displayed and Commons persistence stays within the disk budget; bundled airline logos are not written to disk.
+
+Successful route lookups persist in a separate 2 MB disk cache, keyed by callsign and UTC date and expiring at the next UTC midnight. Confirmed route misses remain memory-only for five minutes; transport errors are not persisted. Both settings layouts show artwork disk usage and offer Clear downloaded images. Cache envelopes store raw bytes with small expiry headers, and typed artwork metadata uses binary storage. Older JSON cache entries migrate automatically without extending their expiry. Confirmed Commons misses retry after 15 minutes; temporary failures remain retryable. Images currently visible may remain until the card changes. Clearing cancels this process's pending artwork requests, removes legacy shared HTTP-cache responses, and preserves preferences, bundled assets and routes.
+
+Caches remain process-local in memory. Disk locations follow each host's cache directory; cross-process sharing and coordinated eviction are not guaranteed. Live aircraft positions retain their 15-second reuse and 60-second expiry rules. The disk-cache actor exposes hit/miss counters for diagnostics.
+
+Airport weather appears beside the session summary. It selects the nearest reporting airport within 150 km from up to 16 nearby airport identifiers, using NOAA Aviation Weather Center METAR observations. Temperature is Celsius, wind is knots, and visibility is kilometres. Requests refresh every ten minutes; reports older than 90 minutes are marked stale and reports older than three hours are excluded. The card identifies the station and local observation time.
+
+Airline cards supplement bundled names and flight codes with adsbdb online airline lookups. Verified local corrections take precedence. Successful identities are cached for seven days, with an offline fallback retained for up to 30 days; failed requests keep the existing display. Lookups are paced and coalesced across cards. Airline logos remain bundled separately.

@@ -35,7 +35,7 @@ private struct SettingsDraft {
 }
 
 @MainActor
-public final class LocationSearchViewModel: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
+public final class LocationSearchViewModel: NSObject, ObservableObject, @preconcurrency MKLocalSearchCompleterDelegate {
     private let completer = MKLocalSearchCompleter()
     
     @Published public var searchQuery = ""
@@ -75,19 +75,18 @@ public final class LocationSearchViewModel: NSObject, ObservableObject, MKLocalS
     
     // MARK: - MKLocalSearchCompleterDelegate
     
-    nonisolated public func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        let results = completer.results
-        Task { @MainActor in
-            self.completions = results
-        }
+    public func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        completions = completer.results
     }
     
-    nonisolated public func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
+    public func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
         print("Local search completer failed: \(error.localizedDescription)")
     }
 }
 
-struct SettingsView: View {
+public struct SettingsView: View {
+    @State private var artworkCacheBytes = 0
+    @State private var clearingArtwork = false
     @ObservedObject var settings = SettingsManager.shared
     @StateObject private var searchViewModel = LocationSearchViewModel()
     @State private var draft: SettingsDraft
@@ -100,7 +99,7 @@ struct SettingsView: View {
     private let presentAsDraftSheet: Bool
     var onDismiss: (() -> Void)? = nil
 
-    init(presentAsDraftSheet: Bool = false, onDismiss: (() -> Void)? = nil) {
+    public init(presentAsDraftSheet: Bool = false, onDismiss: (() -> Void)? = nil) {
         self.presentAsDraftSheet = presentAsDraftSheet
         self.onDismiss = onDismiss
         _draft = State(initialValue: SettingsDraft(settings: SettingsManager.shared))
@@ -110,73 +109,52 @@ struct SettingsView: View {
         if presentAsDraftSheet {
             return $draft.locationMode
         }
-        return Binding(
-            get: { settings.locationMode },
-            set: { settings.locationMode = $0 }
-        )
+        return $settings.locationMode
     }
 
     private var latitudeBinding: Binding<Double> {
         if presentAsDraftSheet {
             return $draft.latitude
         }
-        return Binding(
-            get: { settings.latitude },
-            set: { settings.latitude = $0 }
-        )
+        return $settings.latitude
     }
 
     private var longitudeBinding: Binding<Double> {
         if presentAsDraftSheet {
             return $draft.longitude
         }
-        return Binding(
-            get: { settings.longitude },
-            set: { settings.longitude = $0 }
-        )
+        return $settings.longitude
     }
 
     private var radiusBinding: Binding<Int> {
         if presentAsDraftSheet {
             return $draft.radiusNm
         }
-        return Binding(
-            get: { settings.radiusNm },
-            set: { settings.radiusNm = $0 }
-        )
+        return $settings.radiusNm
     }
 
     private var refreshIntervalBinding: Binding<Double> {
         if presentAsDraftSheet {
             return $draft.refreshInterval
         }
-        return Binding(
-            get: { settings.refreshInterval },
-            set: { settings.refreshInterval = $0 }
-        )
+        return $settings.refreshInterval
     }
 
     private var rotationIntervalBinding: Binding<Double> {
         if presentAsDraftSheet {
             return $draft.rotationInterval
         }
-        return Binding(
-            get: { settings.rotationInterval },
-            set: { settings.rotationInterval = $0 }
-        )
+        return $settings.rotationInterval
     }
 
     private var mapStyleBinding: Binding<RadarMapStyle> {
         if presentAsDraftSheet {
             return $draft.mapStyle
         }
-        return Binding(
-            get: { settings.mapStyle },
-            set: { settings.mapStyle = $0 }
-        )
+        return $settings.mapStyle
     }
     
-    var body: some View {
+    public var body: some View {
         Group {
             if presentAsDraftSheet {
                 nativeSheetBody
@@ -198,11 +176,23 @@ struct SettingsView: View {
                 searchFieldFocused = newValue == .custom
             }
         }
+        .onDisappear { if !presentAsDraftSheet { commitCoordinates() } }
         .onExitCommand {
             if presentAsDraftSheet {
                 onDismiss?()
             }
         }
+    }
+
+    private var coordinatesAreValid: Bool {
+        guard let latitude = Double(latText), let longitude = Double(lonText) else { return false }
+        return SettingsManager.validLatitude(latitude) && SettingsManager.validLongitude(longitude)
+    }
+
+    private func commitCoordinates() {
+        guard coordinatesAreValid, let latitude = Double(latText), let longitude = Double(lonText) else { return }
+        latitudeBinding.wrappedValue = latitude
+        longitudeBinding.wrappedValue = longitude
     }
 
     private var nativeSheetBody: some View {
@@ -267,11 +257,7 @@ struct SettingsView: View {
                                             .foregroundStyle(.secondary)
                                         TextField("-33.77490", text: $latText)
                                             .textFieldStyle(.roundedBorder)
-                                            .onChange(of: latText) { _, newValue in
-                                                if let val = Double(newValue) {
-                                                    latitudeBinding.wrappedValue = val
-                                                }
-                                            }
+                                            .onSubmit { commitCoordinates() }
                                     }
 
                                     VStack(alignment: .leading, spacing: 4) {
@@ -280,15 +266,20 @@ struct SettingsView: View {
                                             .foregroundStyle(.secondary)
                                         TextField("151.28783", text: $lonText)
                                             .textFieldStyle(.roundedBorder)
-                                            .onChange(of: lonText) { _, newValue in
-                                                if let val = Double(newValue) {
-                                                    longitudeBinding.wrappedValue = val
-                                                }
-                                            }
+                                            .onSubmit { commitCoordinates() }
                                     }
                                 }
                             }
+
                             .transition(.opacity)
+                            if !coordinatesAreValid {
+                                Text("Enter latitude −90…90 and longitude −180…180.")
+                                    .font(.caption).foregroundStyle(.orange)
+                            }
+                            if !presentAsDraftSheet {
+                                Button("Apply coordinates") { commitCoordinates() }
+                                    .disabled(!coordinatesAreValid)
+                            }
                         }
                     }
 
@@ -318,7 +309,7 @@ struct SettingsView: View {
                                 Text("\(Int(refreshIntervalBinding.wrappedValue)) seconds")
                                     .foregroundStyle(.secondary)
                             }
-                            Slider(value: refreshIntervalBinding, in: 5...30, step: 1)
+                            Slider(value: refreshIntervalBinding, in: 15...60, step: 5)
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
@@ -346,6 +337,12 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                         .labelsHidden()
                     }
+                    Divider()
+                    HStack {
+                        LegalDocumentButton(title: "Privacy", resource: "Privacy")
+                        LegalDocumentButton(title: "Licences & credits", resource: "ThirdPartyNotices")
+                    }
+                    downloadedImageControls
                 }
                 .padding(.top, 2)
                 .padding(.trailing, 2)
@@ -363,9 +360,11 @@ struct SettingsView: View {
                 .keyboardShortcut(.cancelAction)
 
                 Button("OK") {
+                    commitCoordinates()
                     draft.apply(to: settings)
                     onDismiss?()
                 }
+                .disabled(locationModeBinding.wrappedValue == .custom && !coordinatesAreValid)
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
             }
@@ -374,18 +373,36 @@ struct SettingsView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
+    private var downloadedImageControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Downloaded images: \(ByteCountFormatter.string(fromByteCount: Int64(artworkCacheBytes), countStyle: .file)) of 100 MB")
+            Button(clearingArtwork ? "Clearing…" : "Clear downloaded images") {
+                clearingArtwork = true
+                Task {
+                    await ArtworkCacheControls.clear()
+                    artworkCacheBytes = await BoundedDiskCache.artwork.usageBytes()
+                    clearingArtwork = false
+                }
+            }
+            .disabled(clearingArtwork)
+            Text("Photos reload as needed. Bundled logos and your settings are kept.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .task { artworkCacheBytes = await BoundedDiskCache.artwork.usageBytes() }
+    }
+
     private var customSettingsBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             // Header
             HStack {
                 Text("Radar Configurations")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                 Spacer()
                 if !presentAsDraftSheet, let onDismiss = onDismiss {
                     Button(action: onDismiss) {
-                        Image(systemName: "xmark")
-                            .foregroundColor(.white.opacity(0.6))
+                        Image(systemName: "xmark").accessibilityLabel("Close settings")
+                            .foregroundStyle(.white.opacity(0.6))
                             .padding(4)
                             .contentShape(Rectangle())
                     }
@@ -399,68 +416,30 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("RADAR LOCATION")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.orange.opacity(0.8))
+                            .foregroundStyle(.orange.opacity(0.8))
                             .tracking(1.5)
                         
-                        HStack(spacing: 8) {
-                            Button(action: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    locationModeBinding.wrappedValue = .gps
-                                }
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: locationModeBinding.wrappedValue == .gps ? "location.fill" : "location")
-                                    Text("Automatic (GPS)")
-                                }
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(locationModeBinding.wrappedValue == .gps ? .white : .white.opacity(0.5))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(locationModeBinding.wrappedValue == .gps ? Color.blue.opacity(0.85) : Color.white.opacity(0.06))
-                                )
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            
-                            Button(action: {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    locationModeBinding.wrappedValue = .custom
-                                }
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: locationModeBinding.wrappedValue == .custom ? "mappin.circle.fill" : "mappin.circle")
-                                    Text("Custom Coords")
-                                }
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(locationModeBinding.wrappedValue == .custom ? .white : .white.opacity(0.5))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(locationModeBinding.wrappedValue == .custom ? Color.blue.opacity(0.85) : Color.white.opacity(0.06))
-                                )
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                        Picker("Location Mode", selection: locationModeBinding) {
+                            Text("Automatic (GPS)").tag(LocationMode.gps)
+                            Text("Custom Coords").tag(LocationMode.custom)
                         }
-                        
+                        .pickerStyle(.segmented)
+
                         if locationModeBinding.wrappedValue == .custom {
                             VStack(alignment: .leading, spacing: 10) {
                                 // Search Completer
                                 Text("Search Location")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(.white.opacity(0.7))
+                                    .foregroundStyle(.white.opacity(0.7))
                                 
                                 HStack {
                                     Image(systemName: "magnifyingglass")
-                                        .foregroundColor(.white.opacity(0.5))
+                                        .foregroundStyle(.white.opacity(0.5))
                                     TextField("e.g. Heathrow Airport", text: $searchViewModel.searchQuery, onEditingChanged: { isEditing in
                                         showSearchList = isEditing || !searchViewModel.searchQuery.isEmpty
                                     })
                                     .textFieldStyle(.plain)
-                                    .foregroundColor(.white)
+                                    .foregroundStyle(.white)
                                     .focused($searchFieldFocused)
                                     
                                     if !searchViewModel.searchQuery.isEmpty {
@@ -468,15 +447,15 @@ struct SettingsView: View {
                                             searchViewModel.searchQuery = ""
                                             showSearchList = false
                                         }) {
-                                            Image(systemName: "xmark.circle.fill")
-                                                .foregroundColor(.white.opacity(0.5))
+                                            Image(systemName: "xmark.circle.fill").accessibilityLabel("Clear location search")
+                                                .foregroundStyle(.white.opacity(0.5))
                                         }
                                         .buttonStyle(.plain)
                                     }
                                 }
                                 .padding(8)
                                 .background(Color.white.opacity(0.08))
-                                .cornerRadius(6)
+                                .clipShape(.rect(cornerRadius: 6))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.15), lineWidth: 1))
                                 
                                 // Autocomplete dropdown results list
@@ -489,10 +468,10 @@ struct SettingsView: View {
                                                 VStack(alignment: .leading, spacing: 2) {
                                                     Text(completion.title)
                                                         .font(.system(size: 11, weight: .bold))
-                                                        .foregroundColor(.white)
+                                                        .foregroundStyle(.white)
                                                     Text(completion.subtitle)
                                                         .font(.system(size: 9))
-                                                        .foregroundColor(.white.opacity(0.6))
+                                                        .foregroundStyle(.white.opacity(0.6))
                                                 }
                                                 .padding(.vertical, 6)
                                                 .padding(.horizontal, 8)
@@ -505,7 +484,7 @@ struct SettingsView: View {
                                         }
                                     }
                                     .background(Color(red: 0.12, green: 0.13, blue: 0.16))
-                                    .cornerRadius(6)
+                                    .clipShape(.rect(cornerRadius: 6))
                                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.1), lineWidth: 1))
                                 }
                                 
@@ -514,32 +493,33 @@ struct SettingsView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("Latitude")
                                             .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.white.opacity(0.6))
+                                            .foregroundStyle(.white.opacity(0.6))
                                             TextField("-33.77490", text: $latText)
                                                 .textFieldStyle(.roundedBorder)
-                                                .onChange(of: latText) { oldValue, newValue in
-                                                    if let val = Double(newValue) {
-                                                        latitudeBinding.wrappedValue = val
-                                                    }
-                                                }
+                                                .onSubmit { commitCoordinates() }
                                     }
                                     
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("Longitude")
                                             .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(.white.opacity(0.6))
+                                            .foregroundStyle(.white.opacity(0.6))
                                             TextField("151.28783", text: $lonText)
                                                 .textFieldStyle(.roundedBorder)
-                                                .onChange(of: lonText) { oldValue, newValue in
-                                                    if let val = Double(newValue) {
-                                                        longitudeBinding.wrappedValue = val
-                                                    }
-                                                }
+                                                .onSubmit { commitCoordinates() }
                                     }
                                 }
                             }
                             .padding(.leading, 4)
+
                             .transition(.opacity)
+                            if !coordinatesAreValid {
+                                Text("Enter latitude −90…90 and longitude −180…180.")
+                                    .font(.caption).foregroundStyle(.orange)
+                            }
+                            if !presentAsDraftSheet {
+                                Button("Apply coordinates") { commitCoordinates() }
+                                    .disabled(!coordinatesAreValid)
+                            }
                         }
                     }
                     
@@ -550,18 +530,18 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("RADAR SETTINGS")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.orange.opacity(0.8))
+                            .foregroundStyle(.orange.opacity(0.8))
                             .tracking(1.5)
                         
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text("Radar Range")
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .foregroundStyle(.white.opacity(0.8))
                                 Spacer()
                                 Text("\(radiusBinding.wrappedValue) NM")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                             }
                             Slider(value: Binding(
                                 get: { Double(radiusBinding.wrappedValue) },
@@ -573,24 +553,24 @@ struct SettingsView: View {
                             HStack {
                                 Text("Telemetry Update Frequency")
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .foregroundStyle(.white.opacity(0.8))
                                 Spacer()
                                 Text("\(Int(refreshIntervalBinding.wrappedValue)) seconds")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                             }
-                            Slider(value: refreshIntervalBinding, in: 5...30, step: 1)
+                            Slider(value: refreshIntervalBinding, in: 15...60, step: 5)
                         }
                         
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text("Flight Card Rotation Time")
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.8))
+                                    .foregroundStyle(.white.opacity(0.8))
                                 Spacer()
                                 Text("\(Int(rotationIntervalBinding.wrappedValue)) seconds")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(.orange)
+                                    .foregroundStyle(.orange)
                             }
                             Slider(value: rotationIntervalBinding, in: 5...30, step: 1)
                         }
@@ -599,11 +579,30 @@ struct SettingsView: View {
                     Divider()
                         .background(Color.white.opacity(0.15))
                     
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Free to use. No account required.")
+                        HStack {
+                            LegalDocumentButton(title: "Privacy", resource: "Privacy")
+                            LegalDocumentButton(title: "Licences & credits", resource: "ThirdPartyNotices")
+                        }
+                        Text("Flight data downloads directly from ADSB.lol, with adsb.fi as fallback for personal, non-commercial use. Routes come from adsbdb. Photos come from Planespotters.net or Wikimedia Commons. Providers receive your IP address and the requested location, callsign, or aircraft identifier.")
+                        HStack {
+                            Link("adsb.fi", destination: URL(string: "https://adsb.fi")!)
+                            Link("ADSB.lol data", destination: URL(string: "https://www.adsb.lol/docs/open-data/api/")!)
+                            Link("ODbL 1.0", destination: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")!)
+                            Link("adsbdb", destination: URL(string: "https://www.adsbdb.com/")!)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                    downloadedImageControls
+
                     // Section 3: Map Style configuration
                     VStack(alignment: .leading, spacing: 10) {
                         Text("MAP STYLE")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.orange.opacity(0.8))
+                            .foregroundStyle(.orange.opacity(0.8))
                             .tracking(1.5)
                         
                         Picker("Style", selection: mapStyleBinding) {
@@ -630,16 +629,18 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.bordered)
                     .tint(Color.white.opacity(0.14))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .keyboardShortcut(.cancelAction)
 
                     Button("OK") {
-                        draft.apply(to: settings)
+                        commitCoordinates()
+                    draft.apply(to: settings)
                         onDismiss?()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.blue)
-                    .keyboardShortcut(.defaultAction)
+                    .disabled(locationModeBinding.wrappedValue == .custom && !coordinatesAreValid)
+                .keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -667,5 +668,40 @@ struct SettingsView: View {
                 showSearchList = false
             }
         }
+    }
+}
+
+@MainActor
+private struct LegalDocumentButton: View {
+    let title: String
+    let resource: String
+    @State private var isPresented = false
+
+    public var body: some View {
+        Button(title) { isPresented = true }
+            .sheet(isPresented: $isPresented) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(title).font(.title2.bold())
+                    ScrollView {
+                        Text(contents).frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Done") { isPresented = false }.keyboardShortcut(.defaultAction)
+                    }
+                }
+                .padding(24)
+                .frame(width: 600, height: 500)
+            }
+    }
+
+    private var contents: String {
+        let bundle = Bundle(for: LocationSearchViewModel.self)
+        guard let url = bundle.url(forResource: resource, withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return "This document could not be loaded."
+        }
+        return text
     }
 }

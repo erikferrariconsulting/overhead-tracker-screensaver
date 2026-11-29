@@ -58,3 +58,36 @@ struct OfflineStatusView: View {
         StatusView(title: "OFFLINE", detail: message)
     }
 }
+
+@MainActor
+public struct FeedStatusView: View {
+    @ObservedObject var viewModel: ScreensaverViewModel
+    public init(viewModel: ScreensaverViewModel) { self.viewModel = viewModel }
+
+    public var body: some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 6) {
+                if viewModel.isPreviewData {
+                    Text("Preview · sample aircraft")
+                } else {
+                    if viewModel.feedSource == "adsb.fi" {
+                        Link("adsb.fi", destination: URL(string: "https://adsb.fi")!)
+                    } else {
+                        Text("ADSB.lol · ODbL 1.0")
+                    }
+                    if let updated = viewModel.lastUpdated {
+                        Text(viewModel.isFeedStale ? "· Last updated" : "· Updated")
+                        Text(updated, style: .time)
+                    }
+                    if viewModel.isFeedStale { Text("· Waiting for fresh data") }
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(viewModel.isFeedStale ? Color.orange : Color.white.opacity(0.8))
+            .padding(10)
+            .background(.black.opacity(0.75), in: .rect(cornerRadius: 8))
+            .padding(.bottom, 16)
+        }
+    }
+}
