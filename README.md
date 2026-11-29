@@ -44,6 +44,8 @@ Both independently runnable hosts embed their own core/UI frameworks and resourc
 Those nested framework copies are intentional: installing the saver copies it out
 of the app. Shipped app/saver bundle IDs stay stable to preserve installation and
 preference identity; package revisions remain exact and strict concurrency stays enabled.
+The [target and packaging validation report](docs/target-validation-2026-11-29.md)
+records the guarded invariants and isolated regression checks.
 
 By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
 
