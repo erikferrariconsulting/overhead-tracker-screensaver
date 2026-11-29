@@ -60,10 +60,9 @@ policy. No security setting was weakened. Developer ID notarization resolved it.
   nested saver separately is not supported by the local stapler invocation.
 
 The original screen saver preference backup was restored using
-`ScreenSaverDefaults`. Desktop accessibility subsequently returned
-`cgWindowNotFound` for both System Settings and Finder. Restoring the macOS
-selection from Custom/AirAbove to its original Automatic setting remains pending
-until desktop access returns. The start delay was left at 20 minutes.
+`ScreenSaverDefaults`. After the user unlocked the desktop, Automatic was restored
+and visibly selected in System Settings. The start delay remains 20 minutes.
+A fresh preference export exactly matches the original backup.
 
 ## Manual regression procedure
 
