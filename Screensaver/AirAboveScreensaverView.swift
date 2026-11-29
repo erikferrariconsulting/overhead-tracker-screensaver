@@ -477,36 +477,8 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
 
     private func showPreviewData() {
         viewModel.isPreviewData = true
-        let flights = [
-            Flight(
-                id: "preview-1",
-                callsign: "QFA1",
-                airline: "Qantas",
-                aircraftType: "A332",
-                registration: "VH-EBL",
-                originCity: "Sydney",
-                destinationCity: "Perth",
-                altitudeFt: 36000,
-                speedKt: 480,
-                distanceKm: 2.4,
-                phase: .cruising,
-                squawk: nil
-            ),
-            Flight(
-                id: "preview-2",
-                callsign: "JQ42",
-                airline: "Jetstar",
-                aircraftType: "A320",
-                registration: "VH-VQF",
-                originCity: "Melbourne",
-                destinationCity: "Gold Coast",
-                altitudeFt: 12400,
-                speedKt: 305,
-                distanceKm: 4.8,
-                phase: .descending,
-                squawk: nil
-            )
-        ]
+        let flights = FlightFeedClient.previewFlights(latitude: viewModel.homeLatitude,
+            longitude: viewModel.homeLongitude, radiusNm: SettingsManager.shared.radiusNm)
 
         let maxDistanceKm = Double(SettingsManager.shared.radiusNm) * 1.852
         let insideCircleFlights = flights.filter { $0.distanceKm <= maxDistanceKm }

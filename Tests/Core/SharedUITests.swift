@@ -4,6 +4,37 @@ import AppKit
 import AirAboveScreensaverCore
 
 final class SharedUITests: XCTestCase {
+    @MainActor func testPreviewAircraftHavePositionsAndStatsAtEverySupportedRange() throws {
+        for (latitude, longitude) in [(-33.8, 151.2), (51.5, -0.1), (0.0, 180.0),
+                                       (90.0, -180.0), (-90.0, 0.0)] {
+            for radius in [1, 20, 100] {
+                let flights = FlightFeedClient.previewFlights(latitude: latitude, longitude: longitude, radiusNm: radius)
+                XCTAssertEqual(flights.count, 2)
+                let model = ScreensaverViewModel()
+                model.isPreviewData = true
+                model.geofenceRadiusKm = Double(radius) * 1.852
+                model.updateStats(with: flights)
+                XCTAssertEqual(model.sessionStats.uniqueAircraftHexes.count, 2)
+                XCTAssertEqual(model.sessionStats.maxAltitudeFt, 36000)
+                for flight in flights {
+                    let lat = try XCTUnwrap(flight.latitude)
+                    let lon = try XCTUnwrap(flight.longitude)
+                    XCTAssertTrue((-90...90).contains(lat))
+                    XCTAssertTrue((-180...180).contains(lon))
+                    XCTAssertTrue(flight.isInsideGeofence(radiusKm: model.geofenceRadiusKm))
+                    XCTAssertEqual(flight.distanceKm, Flight.distanceKm(fromLatitude: latitude,
+                        longitude: longitude, toLatitude: lat, longitude: lon), accuracy: 0.000001)
+                }
+            }
+        }
+    }
+
+    func testPreviewRejectsInvalidHomeCoordinates() {
+        for (latitude, longitude) in [(91.0, 0.0), (0.0, 181.0), (Double.nan, 0.0), (0.0, Double.infinity)] {
+            XCTAssertTrue(FlightFeedClient.previewFlights(latitude: latitude, longitude: longitude, radiusNm: 20).isEmpty)
+        }
+    }
+
     @MainActor func testConfirmedCommonsMissPersistsWithoutImageBytes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

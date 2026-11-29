@@ -28,6 +28,9 @@ try MainActor.assumeIsolated {
     SettingsManager.shared.locationMode = .custom
     SettingsManager.shared.latitude = -33.8
     SettingsManager.shared.longitude = 151.2
+    if let radius = ProcessInfo.processInfo.environment["AIRABOVE_SMOKE_RADIUS_NM"].flatMap(Int.init) {
+        SettingsManager.shared.radiusNm = radius
+    }
     let products = URL(fileURLWithPath: CommandLine.arguments[1])
     let output = URL(fileURLWithPath: CommandLine.arguments[2])
     guard let bundle = Bundle(url: products.appendingPathComponent("AirAbove.saver")) else {

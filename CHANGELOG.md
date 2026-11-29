@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Screen saver previews retain sample cards, map positions and statistics at every supported radar range, including 1 NM. Projection rejects invalid snapshot/viewport dimensions.
 - Cache migration preserves fresh legacy data when a matching binary entry is expired or corrupt, and counts each migrated file once against its size budget.
 - GPS callers share one pending native request even across repeated authorization notifications. Invalid coordinates are rejected, and timed-out requests stop before callers can retry.
 - Cached aircraft responses retain their HTTP cache age even when the provider's Date header is missing or malformed, preventing expired positions from appearing fresh.

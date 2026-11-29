@@ -74,6 +74,11 @@ After building, run the optional native smoke check in a logged-in graphical ses
 
 It loads the standalone saver with isolated test preferences, renders previews and settings into the products directory’s `Smoke/` folder, checks native sheet closure/recreation, and exercises stop/restart. It does not replace testing in Apple's installed ScreenSaver host.
 
+Set `AIRABOVE_SMOKE_RADIUS_NM=1` to check the minimum-range preview. Sample aircraft
+have map coordinates and stay inside the selected range. The [presentation validation
+report](docs/presentation-validation-2026-11-29.md) records the preview and projection
+regressions, aircraft classification checks and native before/after results.
+
 
 ## Install and configure
 
