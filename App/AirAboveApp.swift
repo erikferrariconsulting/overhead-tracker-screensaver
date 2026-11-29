@@ -6,7 +6,7 @@ struct AirAboveApp: App {
     var body: some Scene {
         WindowGroup {
             MainView()
-                .frame(minWidth: 1024, minHeight: 768)
+                .frame(minWidth: 720, minHeight: 560)
         }
         .windowStyle(.hiddenTitleBar)
     }

@@ -1,0 +1,73 @@
+AirAbove third-party notices
+Updated 17 September 2026
+
+Flight positions
+ADSB.lol API data: Open Database License (ODbL) 1.0.
+Source: https://www.adsb.lol/docs/open-data/api/
+License: https://opendatacommons.org/licenses/odbl/1-0/
+Data is supplied without guarantees of accuracy or availability.
+
+adsb.fi is a fallback source for personal, non-commercial use only.
+https://adsb.fi
+Terms: https://github.com/adsbfi/opendata
+
+Routes
+Route lookups are provided by adsbdb: https://www.adsbdb.com/
+Route data credits: David Taylor, Edinburgh, and Jim Mason, Glasgow.
+Upstream route-data restrictions remain applicable; API access does not transfer ownership or grant redistribution rights.
+https://github.com/mrjackwills/adsbdb
+
+Airport reference data
+This site or product includes IATA/ICAO List data available from https://github.com/ip2location/ip2location-iata-icao.
+License: Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+Bundled dataset: https://github.com/cyberkallen/ip2location-iata-icao/tree/d60be79820b4b97913750bffb78ae192b326013b
+AirAbove supplements the airport lookup with YSWS; the bundled CSV is unchanged. Adaptations of this dataset remain subject to its licence. The licence does not apply to unrelated AirAbove code.
+IATA and ICAO are trademarks of their respective organisations.
+
+Airline reference data and software
+IATA Utilities, Ben Tomlin: https://github.com/benct/iata-utils
+Bundled revision: https://github.com/cyberkallen/iata-utils/tree/47d40bb6d8482c51920dbf90ee15eefe6ac3a88a
+The package also identifies Open Travel Data sources under CC BY 4.0:
+https://github.com/opentraveldata/opentraveldata
+https://creativecommons.org/licenses/by/4.0/
+
+MIT License
+
+Copyright (c) 2018 Ben Tomlin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Airline logos
+Airline names and marks belong to their respective owners. Their use identifies aircraft operators and does not imply endorsement. AirAbove's software licence does not grant rights to these marks.
+Qantas and fallback logos: https://github.com/cyberkallen/airline-logos/tree/33d35c22265ff3d7376ed1f1e722ba1b61a946de
+Jetstar: https://commons.wikimedia.org/wiki/File:Jetstar_logo.svg
+Air New Zealand: https://commons.wikimedia.org/wiki/File:Air_New_Zealand_logo.svg
+Singapore Airlines: https://commons.wikimedia.org/wiki/File:Singapore_Airlines_Logo.svg
+The three Commons file pages identify public-domain logos; trademark restrictions still apply.
+
+Aircraft photographs
+Photographs belong to their photographers. Planespotters.net standard thumbnails show photographer credit and link to the original photo page. The non-interactive screensaver provides a QR link. Images are retained only while displayed.
+API terms: https://www.planespotters.net/photo/api
+Wikimedia Commons photographs show the supplied author and licence and link to the source page containing the licence details. Thumbnails are displayed in the card; no ownership is claimed. Individual photo licences apply, not the software licence.
+
+Airport weather
+METAR observations are provided by NOAA Aviation Weather Center.
+https://aviationweather.gov/data/api/
+Weather is an informational display, not a flight-planning or navigation product.

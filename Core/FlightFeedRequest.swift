@@ -1,37 +1,30 @@
 import Foundation
 
+public struct FlightQuery: Hashable, Sendable {
+    public let latitude: Double
+    public let longitude: Double
+    public let radiusNm: Int
+
+    public init(latitude: Double, longitude: Double, radiusNm: Int) throws {
+        guard latitude.isFinite, longitude.isFinite,
+              (-90...90).contains(latitude), (-180...180).contains(longitude),
+              (1...100).contains(radiusNm) else {
+            throw FlightFeedError.invalidLocation
+        }
+        self.latitude = latitude
+        self.longitude = longitude
+        self.radiusNm = radiusNm
+    }
+}
+
 public enum FlightFeedRequest {
-    public static func flightsURL(
-        baseURL: URL,
-        homeLatitude: Double,
-        homeLongitude: Double,
-        radiusNm: Int
-    ) throws -> URL {
-        let normalizedBaseURL: URL
-        if baseURL.scheme == nil, !baseURL.absoluteString.contains("://") {
-            guard let httpsURL = URL(string: "https://\(baseURL.absoluteString)") else {
-                throw URLError(.badURL)
-            }
-            normalizedBaseURL = httpsURL
-        } else {
-            normalizedBaseURL = baseURL
-        }
-
-        guard var components = URLComponents(url: normalizedBaseURL, resolvingAgainstBaseURL: false) else {
-            throw URLError(.badURL)
-        }
-
-        components.path = components.path.appending("/v1/flights")
-        components.queryItems = [
-            URLQueryItem(name: "lat", value: String(homeLatitude)),
-            URLQueryItem(name: "lon", value: String(homeLongitude)),
-            URLQueryItem(name: "radius", value: String(radiusNm))
-        ]
-
-        guard let url = components.url else {
-            throw URLError(.badURL)
-        }
-
-        return url
+    public static func request(for query: FlightQuery) -> URLRequest {
+        // All input is validated numeric data. Credentials are never needed or attached.
+        let url = URL(string: "https://api.adsb.lol/v2/point/\(query.latitude)/\(query.longitude)/\(query.radiusNm)")!
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("AirAbove/1.0 (mailto:support@erikferrari.com)", forHTTPHeaderField: "User-Agent")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        return request
     }
 }

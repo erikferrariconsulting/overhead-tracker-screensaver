@@ -1,0 +1,241 @@
+[
+  {
+    "icao": "JST",
+    "source": "https://commons.wikimedia.org/wiki/File:Jetstar_logo.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Jetstar_logo.svg",
+    "retrieved": "2026-09-17",
+    "metadata": {
+      "DateTime": {
+        "value": "2014-05-22 08:09:54",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+      },
+      "ObjectName": {
+        "value": "Jetstar logo",
+        "source": "mediawiki-metadata"
+      },
+      "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+      },
+      "Categories": {
+        "value": "Jetstar Group|With trademark|PD textlogo|SVG text logos|Valid SVG created with Inkscape:Text logos|SVG logos of airlines of Australia|Five-pointed stars in logos|Five-pointed red star icons",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "ImageDescription": {
+        "value": "The logo of the Jetstar Group and subsidiary companies, Jetstar Airways, Jetstar Asia Airways Jetstar Japan and Jetstar Pacific Airlines",
+        "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+        "value": "2014-05-22 16:06:08",
+        "source": "commons-desc-page"
+      },
+      "Credit": {
+        "value": "made by <a href=\"//commons.wikimedia.org/wiki/User:Odder\" title=\"User:Odder\">User:Odder</a> using <a rel=\"nofollow\" class=\"external free\" href=\"http://www.jetstar.com/au/~/_media/E6989764BB994326A7CCD30923908F69.pdf\">http://www.jetstar.com/au/~/_media/E6989764BB994326A7CCD30923908F69.pdf</a>",
+        "source": "commons-desc-page"
+      },
+      "Artist": {
+        "value": "Jetstar Group",
+        "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "UsageTerms": {
+        "value": "Public domain",
+        "source": "commons-desc-page"
+      },
+      "AttributionRequired": {
+        "value": "false",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Restrictions": {
+        "value": "trademarked",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "License": {
+        "value": "pd",
+        "source": "commons-templates",
+        "hidden": ""
+      }
+    }
+  },
+  {
+    "icao": "ANZ",
+    "source": "https://commons.wikimedia.org/wiki/File:Air_New_Zealand_logo.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/9/97/Air_New_Zealand_logo.svg",
+    "retrieved": "2026-09-17",
+    "metadata": {
+      "DateTime": {
+        "value": "2019-03-24 06:40:14",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+      },
+      "ObjectName": {
+        "value": "Air New Zealand logo",
+        "source": "mediawiki-metadata"
+      },
+      "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+      },
+      "Categories": {
+        "value": "With trademark|PD textlogo|SVG text logos|Valid SVG created with Inkscape:Text logos|SVG logos of airlines of New Zealand|SVG black logos|SVG logos of airlines|2012 logos|Air New Zealand logos",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "ImageDescription": {
+        "value": "Air New Zealand logo",
+        "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+        "value": "2019-03-24",
+        "source": "commons-desc-page"
+      },
+      "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external free\" href=\"https://web.archive.org/web/20160304070009/http://commerce.org.nz/files/2013/07/Air-NZ-Wordmark-01-NEW-LOGO.jpg\">https://web.archive.org/web/20160304070009/http://commerce.org.nz/files/2013/07/Air-NZ-Wordmark-01-NEW-LOGO.jpg</a>",
+        "source": "commons-desc-page"
+      },
+      "Artist": {
+        "value": "Air New Zealand",
+        "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "UsageTerms": {
+        "value": "Public domain",
+        "source": "commons-desc-page"
+      },
+      "AttributionRequired": {
+        "value": "false",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Restrictions": {
+        "value": "trademarked",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "License": {
+        "value": "pd",
+        "source": "commons-templates",
+        "hidden": ""
+      }
+    }
+  },
+  {
+    "icao": "QFA",
+    "source": "https://github.com/cyberkallen/airline-logos/blob/33d35c22265ff3d7376ed1f1e722ba1b61a946de/Sources/AirlineLogos/logos/QFA.png",
+    "retrieved": "2026-09-17",
+    "notes": "Restored existing red kangaroo tail asset in place of text-only wordmark. Airline trademark; package asset metadata applies.",
+    "upstream": "https://github.com/sexym0nk3y/airline-logos",
+    "permission_status": "Unconfirmed: neither fork nor source repository supplies a licence."
+  },
+  {
+    "icao": "SIA",
+    "source": "https://commons.wikimedia.org/wiki/File:Singapore_Airlines_Logo.svg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Singapore_Airlines_Logo.svg",
+    "retrieved": "2026-09-17",
+    "metadata": {
+      "DateTime": {
+        "value": "2019-08-31 16:01:47",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+      },
+      "ObjectName": {
+        "value": "Singapore Airlines Logo",
+        "source": "mediawiki-metadata"
+      },
+      "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+      },
+      "Categories": {
+        "value": "With trademark|PD textlogo|SVG text logos|SVG logos of Singapore|Valid SVG created with Inkscape:Text logos|Blue and yellow text logos|1 row logos|SVG logos of airlines|Text logos with underlines|1987 logos|Singapore Airlines logos",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+      },
+      "ImageDescription": {
+        "value": "Singapore Airlines Logo",
+        "source": "commons-desc-page"
+      },
+      "DateTimeOriginal": {
+        "value": "2019-08-31",
+        "source": "commons-desc-page"
+      },
+      "Credit": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/File:Singapore_Airlines_Logo.png\" title=\"File:Singapore Airlines Logo.png\">File:Singapore Airlines Logo.png</a>",
+        "source": "commons-desc-page"
+      },
+      "Artist": {
+        "value": "<ul><li><a href=\"//commons.wikimedia.org/wiki/User:EEIM\" title=\"User:EEIM\">EEIM</a></li>\n<li><b>Vectorization: </b> <a href=\"//commons.wikimedia.org/wiki/User:Sushant_savla\" title=\"User:Sushant savla\">Sushant savla</a></li></ul>",
+        "source": "commons-desc-page"
+      },
+      "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "UsageTerms": {
+        "value": "Public domain",
+        "source": "commons-desc-page"
+      },
+      "AttributionRequired": {
+        "value": "false",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "Restrictions": {
+        "value": "trademarked",
+        "source": "commons-desc-page",
+        "hidden": ""
+      },
+      "License": {
+        "value": "pd",
+        "source": "commons-templates",
+        "hidden": ""
+      }
+    }
+  }
+]

@@ -1,8 +1,20 @@
 import SwiftUI
+import Combine
 import MapKit
 import AirAboveScreensaverCore
+import AirAboveUI
 
+@MainActor
 struct MainView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isVisible = false
+    @State private var isSleeping = false
+    @State private var activeDataTask: Task<Void, Never>?
+    @State private var lastQuery: FlightQuery?
+    @State private var locationRequestSequence = 0
+    @State private var locationReady = false
+    @State private var referenceDataTask: Task<Void, Never>?
+    @State private var viewportSize = CGSize(width: 1024, height: 768)
     @StateObject private var viewModel = ScreensaverViewModel()
     @StateObject private var locationManager = LocationManager()
     @State private var showingSettings = false
@@ -10,17 +22,19 @@ struct MainView: View {
     @State private var alertMessage = ""
     @State private var alertTitle = ""
     @State private var currentFlights: [Flight] = []
-    @State private var flightFeedClient = FlightFeedClient()
+    private let flightFeedClient = FlightFeedClient()
     @State private var requestSequence = 0
     @State private var routeHydrationTask: Task<Void, Never>? = nil
-    private static let routeHydrationController = RouteHydrationController()
+    private static let routeHydrationController = RouteHydrationController.shared
     private let rotationController = RotationController(flights: [])
     
     // Settings and Timers
     @StateObject private var settings = SettingsManager.shared
     @State private var secondsSinceLastRefresh = 0.0
     @State private var secondsSinceLastRotation = 0.0
-    private let secondTimer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
+    @State private var settingsChangeTask: Task<Void, Never>?
+    @State private var mapSnapshotter: MKMapSnapshotter?
+    @State private var snapshotSequence = 0
     
     @State private var snapshotDebounceTask: Task<Void, Never>? = nil
 
@@ -33,14 +47,19 @@ struct MainView: View {
                 
                 // Re-use CardOverlayView
                 CardOverlayView(viewModel: viewModel)
+                FeedStatusView(viewModel: viewModel)
                 
                 // Session Stats Card Overlay
-                if shouldShowStats {
+                if shouldShowStats, geometry.size.height >= 680 {
                     VStack {
                         HStack {
-                            SessionStatsCardView(stats: viewModel.sessionStats)
-                                .padding(.top, 40)
-                                .padding(.leading, 40)
+                            HStack(alignment: .top, spacing: 12) {
+                                SessionStatsCardView(stats: viewModel.sessionStats, compact: geometry.size.height < 900)
+                                AirportWeatherCardView(latitude: viewModel.homeLatitude,
+                                    longitude: viewModel.homeLongitude, compact: geometry.size.height < 900)
+                            }
+                            .padding(.top, 40)
+                            .padding(.leading, 40)
                             Spacer()
                         }
                         Spacer()
@@ -59,18 +78,20 @@ struct MainView: View {
                             }) {
                                 Image(systemName: "gearshape.fill")
                                     .font(.system(size: 20))
-                                    .foregroundColor(.white)
-                                    .padding(10)
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 44)
                                     .background(Color.black.opacity(0.6))
                                     .clipShape(Circle())
                                     .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
-                            .padding(.top, 20)
-                            .padding(.trailing, 20)
+                            .accessibilityLabel("Settings")
+                            .padding([.top, .trailing], 20)
                         }
                         Spacer()
                     }
+                    // Measure both insets from the window edge, including the hidden title bar.
+                    .ignoresSafeArea(.container, edges: .top)
                 }
                 
                 // Settings and Installer Drawer
@@ -88,36 +109,64 @@ struct MainView: View {
                 }
             }
             .onChange(of: geometry.size) { oldValue, newValue in
+                viewportSize = newValue
                 debounceSnapshot(for: newValue)
             }
-            .onReceive(settings.objectWillChange) { _ in
-                print("MainView: settings objectWillChange fired")
-                DispatchQueue.main.async {
-                    setupInitialState(size: geometry.size)
+            .onChange(of: settings.radarConfiguration) { _, _ in
+                stopFetching()
+                locationReady = false
+                settingsChangeTask?.cancel()
+                settingsChangeTask = Task {
+                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                    guard isVisible, scenePhase == .active, !isSleeping else { return }
+                    setupInitialState(size: viewportSize)
                 }
             }
+            .onChange(of: settings.mapStyle) { _, _ in debounceSnapshot(for: viewportSize) }
             .onAppear {
-                print("MainView: onAppear initial position mode=\(settings.locationMode), lat=\(settings.latitude), lon=\(settings.longitude)")
+                isVisible = true
+                viewportSize = geometry.size
                 setupInitialState(size: geometry.size)
             }
         }
-        .frame(minWidth: 1024, minHeight: 768)
-        .onReceive(secondTimer) { _ in
-            secondsSinceLastRefresh += 1.0
-            secondsSinceLastRotation += 1.0
-            
-            if secondsSinceLastRefresh >= settings.refreshInterval {
-                secondsSinceLastRefresh = 0.0
-                requestFlights()
-            }
-            
-            if secondsSinceLastRotation >= settings.rotationInterval {
-                secondsSinceLastRotation = 0.0
-                advanceCard()
+        .frame(minWidth: 720, minHeight: 560)
+        .onDisappear {
+            isVisible = false
+            stopFetching()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, isVisible, !isSleeping { setupInitialState(size: viewportSize) }
+            else { stopFetching() }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in
+            isSleeping = true
+            stopFetching()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            isSleeping = false
+            if scenePhase == .active, isVisible { setupInitialState(size: viewportSize) }
+        }
+        .task(id: isVisible && scenePhase == .active && !isSleeping) {
+            guard isVisible, scenePhase == .active, !isSleeping else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                secondsSinceLastRefresh += 1
+                secondsSinceLastRotation += 1
+                if secondsSinceLastRefresh >= settings.refreshInterval {
+                    secondsSinceLastRefresh = 0
+                    requestFlights()
+                }
+                if secondsSinceLastRotation >= settings.rotationInterval {
+                    secondsSinceLastRotation = 0
+                    advanceCard()
+                }
             }
         }
-        .alert(isPresented: $showingAlert) {
-            Alert(title: Text(alertTitle), message: Text(alertMessage), dismissButton: .default(Text("OK")))
+        .onExitCommand { showingSettings = false }
+        .alert(alertTitle, isPresented: $showingAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(alertMessage)
         }
     }
     
@@ -132,18 +181,29 @@ struct MainView: View {
     
     // Initial setup
     private func setupInitialState(size: CGSize) {
+        referenceDataTask?.cancel()
+        referenceDataTask = Task {
+            await ReferenceData.prepare()
+            guard !Task.isCancelled, isVisible, scenePhase == .active, !isSleeping else { return }
+            configureLocation(size: size)
+        }
+    }
+
+    private func configureLocation(size: CGSize) {
+        locationReady = false
+        locationRequestSequence += 1
+        let locationID = locationRequestSequence
         if settings.locationMode == .gps {
             locationManager.requestLocation { coordinate in
-                let lat: Double
-                let lon: Double
-                if let coordinate = coordinate {
-                    lat = coordinate.latitude
-                    lon = coordinate.longitude
-                } else {
-                    lat = self.settings.latitude
-                    lon = self.settings.longitude
+                guard locationID == locationRequestSequence else { return }
+                guard let coordinate else {
+                    viewModel.resetFeed()
+                    viewModel.state = .offline(message: "Location unavailable. Choose custom coordinates in Settings.")
+                    return
                 }
-                
+                let lat = coordinate.latitude
+                let lon = coordinate.longitude
+                self.locationReady = true
                 self.viewModel.homeLatitude = lat
                 self.viewModel.homeLongitude = lon
                 self.viewModel.geofenceRadiusKm = Double(self.settings.radiusNm) * 1.852
@@ -158,7 +218,7 @@ struct MainView: View {
     }
     
     private func reloadRadarAndMap(size: CGSize) {
-        print("MainView: reloadRadarAndMap coordinates: lat=\(settings.latitude), lon=\(settings.longitude), radius=\(settings.radiusNm)")
+        locationReady = true
         viewModel.homeLatitude = settings.latitude
         viewModel.homeLongitude = settings.longitude
         viewModel.geofenceRadiusKm = Double(settings.radiusNm) * 1.852
@@ -190,12 +250,16 @@ struct MainView: View {
     }
     
     private func triggerMapSnapshot(size: CGSize) {
+        guard size.width > 0, size.height > 0, locationReady else { return }
+        snapshotSequence += 1
+        let snapshotID = snapshotSequence
+        mapSnapshotter?.cancel()
         let options = MKMapSnapshotter.Options()
         let center = CLLocationCoordinate2D(
             latitude: viewModel.homeLatitude, // Dynamic homeLatitude
             longitude: viewModel.homeLongitude // Dynamic homeLongitude
         )
-        let spanDelta = (Double(flightFeedClient.radiusNm) * 2.4) / 60.0
+        let spanDelta = (Double(settings.radiusNm) * 2.4) / 60.0
         options.region = MKCoordinateRegion(
             center: center,
             span: MKCoordinateSpan(latitudeDelta: spanDelta, longitudeDelta: spanDelta)
@@ -230,143 +294,80 @@ struct MainView: View {
         }
         
         let snapshotter = MKMapSnapshotter(options: options)
+        mapSnapshotter = snapshotter
         snapshotter.start { snapshot, error in
             DispatchQueue.main.async {
-                guard error == nil, let snapshot = snapshot else { return }
+                guard snapshotID == snapshotSequence, error == nil, let snapshot else { return }
                 viewModel.mapSnapshot = snapshot
                 let bounds = NSRect(origin: .zero, size: snapshot.image.size)
-                let annotatedImage = drawAirports(on: snapshot, bounds: bounds)
+                let annotatedImage = MapSnapshotRenderer.drawAirports(on: snapshot, bounds: bounds)
                 viewModel.backgroundImage = annotatedImage
             }
         }
     }
     
-    private func drawAirports(on snapshot: MKMapSnapshotter.Snapshot, bounds: NSRect) -> NSImage {
-        let baseImage = snapshot.image
-        let newImage = NSImage(size: baseImage.size)
-        
-        newImage.lockFocus()
-        baseImage.draw(in: NSRect(origin: .zero, size: baseImage.size))
-        
-        let activeAirports = AirportDatabase.shared.projectedAirports(in: snapshot, bounds: bounds)
-        
-        for airport in activeAirports {
-            let drawPoint = airport.point
-            let markerSize: CGFloat = 20.0
-            let markerRect = NSRect(
-                x: drawPoint.x - markerSize / 2,
-                y: drawPoint.y - markerSize / 2,
-                width: markerSize,
-                height: markerSize
-            )
-            
-            let path = NSBezierPath(ovalIn: markerRect)
-            NSColor(red: 0.18, green: 0.58, blue: 0.95, alpha: 0.9).setFill()
-            path.fill()
-            
-            NSColor.white.withAlphaComponent(0.8).setStroke()
-            path.lineWidth = 1.5
-            path.stroke()
-            
-            if let airplane = NSImage(systemSymbolName: "airplane", accessibilityDescription: nil) {
-                let tintedAirplane = airplane.tinted(with: .white)
-                let iconSize: CGFloat = 12.0
-                let iconRect = NSRect(
-                    x: drawPoint.x - iconSize / 2,
-                    y: drawPoint.y - iconSize / 2,
-                    width: iconSize,
-                    height: iconSize
-                )
-                tintedAirplane.draw(in: iconRect)
-            }
-            
-            let text = "\(airport.name) (\(airport.code))"
-            let font = NSFont.systemFont(ofSize: 11, weight: .bold)
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: NSColor.white,
-                .shadow: {
-                    let s = NSShadow()
-                    s.shadowColor = NSColor.black
-                    s.shadowOffset = NSSize(width: 0, height: -1)
-                    s.shadowBlurRadius = 2.0
-                    return s
-                }()
-            ]
-            
-            let size = text.size(withAttributes: attributes)
-            let textPoint = NSPoint(
-                x: drawPoint.x - size.width / 2,
-                y: drawPoint.y - markerSize / 2 - size.height - 4
-            )
-            
-            let bgRect = NSRect(
-                x: textPoint.x - 4,
-                y: textPoint.y - 2,
-                width: size.width + 8,
-                height: size.height + 4
-            )
-            let bgPath = NSBezierPath(roundedRect: bgRect, xRadius: 4, yRadius: 4)
-            NSColor.black.withAlphaComponent(0.6).setFill()
-            bgPath.fill()
-            
-            text.draw(at: textPoint, withAttributes: attributes)
-        }
-        
-        newImage.unlockFocus()
-        return newImage
+    private func stopFetching() {
+        settingsChangeTask?.cancel()
+        referenceDataTask?.cancel()
+        snapshotDebounceTask?.cancel()
+        snapshotSequence += 1
+        mapSnapshotter?.cancel()
+        requestSequence += 1
+        locationRequestSequence += 1
+        activeDataTask?.cancel()
+        activeDataTask = nil
+        routeHydrationTask?.cancel()
+        routeHydrationTask = nil
     }
-    
-    // Fetch live flights
+
     private func requestFlights() {
-        let isRefreshingLiveContent = isShowingLiveContent
-        let lat = viewModel.homeLatitude
-        let lon = viewModel.homeLongitude
-        let radiusNm = flightFeedClient.radiusNm
+        guard isVisible, scenePhase == .active, !isSleeping, locationReady else { return }
+        let query: FlightQuery
+        do {
+            query = try FlightQuery(latitude: viewModel.homeLatitude, longitude: viewModel.homeLongitude,
+                                    radiusNm: settings.radiusNm)
+        } catch {
+            stopFetching()
+            lastQuery = nil
+            viewModel.resetFeed()
+            viewModel.state = .offline(message: error.localizedDescription)
+            return
+        }
+        if query != lastQuery {
+            currentFlights = []
+            rotationController.update(flights: [])
+            viewModel.resetFeed()
+            lastQuery = query
+        }
+        activeDataTask?.cancel()
+        routeHydrationTask?.cancel()
         requestSequence += 1
         let requestID = requestSequence
-        routeHydrationTask?.cancel()
-        
-        Task {
+        secondsSinceLastRefresh = 0
+        activeDataTask = Task {
             do {
-                let client = FlightFeedClient(homeLatitude: lat, homeLongitude: lon, radiusNm: radiusNm)
-                let flights = try await client.fetchFlights()
-                print("MainView: fetchFlights success, count=\(flights.count)")
-                
-                await MainActor.run {
-                    guard self.requestSequence == requestID else { return }
-                    self.currentFlights = flights
-                    let maxDistanceKm = Double(self.flightFeedClient.radiusNm) * 1.852
-                    let insideCircleFlights = flights.filter { $0.isInsideGeofence(radiusKm: maxDistanceKm) }
-                    print("MainView: flights inside geofence (\(maxDistanceKm) km) count=\(insideCircleFlights.count)")
-                    
-                    self.rotationController.update(flights: insideCircleFlights)
-                    self.updateState(with: flights)
-                    self.viewModel.updateStats(with: flights)
-                }
+                let snapshot = try await flightFeedClient.fetchFlights(latitude: query.latitude,
+                    longitude: query.longitude, radiusNm: query.radiusNm)
+                guard !Task.isCancelled, requestSequence == requestID else { return }
+                let flights = await Self.routeHydrationController.restoringCachedRoutes(in: snapshot.flights)
+                guard !Task.isCancelled, requestSequence == requestID else { return }
+                viewModel.accept(snapshot)
+                currentFlights = flights
+                rotationController.update(flights: flights)
+                updateState(with: flights, shouldHydrateRoutes: !snapshot.isStale)
+                viewModel.updateStats(with: flights)
             } catch {
-                print("MainView: fetchFlights failed: \(error.localizedDescription) (Full: \(error))")
-                await MainActor.run {
-                    guard self.requestSequence == requestID else { return }
-                    if !isRefreshingLiveContent {
-                        withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
-                            self.viewModel.state = .offline(message: error.localizedDescription)
-                        }
-                    }
-                }
+                guard !Task.isCancelled, requestSequence == requestID else { return }
+                viewModel.feedFailed(message: error.localizedDescription)
             }
         }
     }
-    
-    private var isShowingLiveContent: Bool {
-        if case .live = viewModel.state {
-            return true
-        }
-        return false
-    }
-    
-    private func updateState(with flights: [Flight], shouldHydrateRoutes: Bool = true) {
-        viewModel.updateTrails(with: flights)
+
+    private func updateState(with flights: [Flight], shouldHydrateRoutes: Bool = true, updateTrails: Bool = true) {
+        guard viewModel.canPresentFlights else { return }
+        let flights = flights.filter { $0.hasUsablePosition(at: Date()) }
+        rotationController.update(flights: flights)
+        if updateTrails { viewModel.updateTrails(with: flights) }
         
         guard let currentFlight = rotationController.currentFlight else {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
@@ -375,7 +376,7 @@ struct MainView: View {
             return
         }
         
-        let maxDistanceKm = Double(self.flightFeedClient.radiusNm) * 1.852
+        let maxDistanceKm = Double(self.settings.radiusNm) * 1.852
         let activeFlights = FlightOrderer.closestFirst(flights.filter { $0.isInsideGeofence(radiusKm: maxDistanceKm) })
         
         guard let index = activeFlights.firstIndex(where: { $0.id == currentFlight.id }) else {
@@ -389,18 +390,19 @@ struct MainView: View {
             viewModel.state = .live(activeFlights, index: index)
         }
 
-        if shouldHydrateRoutes {
+        if shouldHydrateRoutes, !viewModel.isFeedStale {
             scheduleRouteHydration(flights: activeFlights, focusIndex: index)
         }
     }
 
     private func advanceCard() {
-        let maxDistanceKm = Double(self.flightFeedClient.radiusNm) * 1.852
+        guard viewModel.canPresentFlights else { return }
+        let maxDistanceKm = Double(self.settings.radiusNm) * 1.852
         let insideCircleCount = self.currentFlights.filter { $0.distanceKm <= maxDistanceKm }.count
         guard insideCircleCount > 1 else { return }
         
         self.rotationController.advance()
-        self.updateState(with: self.currentFlights)
+        self.updateState(with: self.currentFlights, shouldHydrateRoutes: self.rotationController.currentFlight?.routeState != .available, updateTrails: false)
     }
 
     private func scheduleRouteHydration(flights: [Flight], focusIndex: Int) {
@@ -408,18 +410,18 @@ struct MainView: View {
         let requestID = requestSequence
 
         routeHydrationTask = Task {
-            let hydrated = await Self.routeHydrationController.hydrate(flights: flights, focusIndex: focusIndex)
-            guard !Task.isCancelled else { return }
-
-            await MainActor.run {
+            _ = await Self.routeHydrationController.hydrate(flights: flights, focusIndex: focusIndex) { hydrated in
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
                 guard self.requestSequence == requestID else { return }
 
                 self.currentFlights = hydrated
-                let maxDistanceKm = Double(self.flightFeedClient.radiusNm) * 1.852
+                let maxDistanceKm = Double(self.settings.radiusNm) * 1.852
                 let insideCircleFlights = hydrated.filter { $0.isInsideGeofence(radiusKm: maxDistanceKm) }
                 self.rotationController.update(flights: insideCircleFlights)
                 self.viewModel.updateStats(with: hydrated)
-                self.updateState(with: hydrated, shouldHydrateRoutes: false)
+                self.updateState(with: hydrated, shouldHydrateRoutes: false, updateTrails: false)
+                }
             }
         }
     }
@@ -436,59 +438,21 @@ struct MainView: View {
         VStack(spacing: 0) {
             // Header: Custom Segmented Control + Close Button
             HStack(spacing: 12) {
-                // Custom Segmented Control
-                HStack(spacing: 0) {
-                    Button(action: {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            settingsTab = .config
-                        }
-                    }) {
-                        Text("Settings")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(settingsTab == .config ? .white : .white.opacity(0.4))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(settingsTab == .config ? Color.blue.opacity(0.85) : Color.clear)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    
-                    Button(action: {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            settingsTab = .install
-                        }
-                    }) {
-                        Text("Install")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(settingsTab == .install ? .white : .white.opacity(0.4))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(settingsTab == .install ? Color.blue.opacity(0.85) : Color.clear)
-                            )
-                    }
-                    .buttonStyle(.plain)
+                Picker("Panel", selection: $settingsTab) {
+                    Text("Settings").tag(SettingsTab.config)
+                    Text("Install").tag(SettingsTab.install)
                 }
-                .padding(4)
-                .background(Color.white.opacity(0.08))
-                .cornerRadius(8)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                )
-                
+                .pickerStyle(.segmented)
+
                 // Drawer Close Button
                 Button(action: {
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
                         showingSettings = false
                     }
                 }) {
-                    Image(systemName: "xmark")
+                    Image(systemName: "xmark").accessibilityLabel("Close settings")
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.white.opacity(0.8))
+                        .foregroundStyle(.white.opacity(0.8))
                         .frame(width: 28, height: 28)
                         .background(Color.white.opacity(0.1))
                         .clipShape(Circle())
@@ -528,16 +492,16 @@ struct MainView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("AirAbove")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundColor(.orange)
+                .foregroundStyle(.orange)
                 .tracking(2.0)
             
             Text("Screen Saver Companion")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
             
             Text("Enjoy real-time aircraft tracking directly on your desktop or install it as your system screensaver.")
                 .font(.system(size: 13, weight: .regular))
-                .foregroundColor(.white.opacity(0.75))
+                .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
             
@@ -548,38 +512,38 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("INSTALLATION INSTRUCTIONS")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.5))
+                    .foregroundStyle(.white.opacity(0.5))
                     .tracking(1.5)
                 
                 HStack(alignment: .top, spacing: 10) {
                     Text("1")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(.black)
+                        .foregroundStyle(.black)
                         .frame(width: 18, height: 18)
                         .background(Color.orange)
                         .clipShape(Circle())
                     
                     Text("Click the **Install Screensaver** button below. The screensaver bundle will be exported to your **Downloads** directory.")
                         .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundStyle(.white.opacity(0.85))
                 }
                 
                 HStack(alignment: .top, spacing: 10) {
                     Text("2")
                         .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .foregroundColor(.black)
+                        .foregroundStyle(.black)
                         .frame(width: 18, height: 18)
                         .background(Color.orange)
                         .clipShape(Circle())
                     
                     Text("Double-click `AirAbove.saver` inside your Downloads folder to install it. Choose **\"Install for all users on this computer\"** when prompted to ensure the icon displays correctly in System Settings.")
                         .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.85))
+                        .foregroundStyle(.white.opacity(0.85))
                 }
             }
             .padding(16)
             .background(Color.white.opacity(0.05))
-            .cornerRadius(12)
+            .clipShape(.rect(cornerRadius: 12))
             
             Spacer()
             
@@ -605,8 +569,8 @@ struct MainView: View {
                 }
                 .padding(.vertical, 14)
                 .background(Color.orange)
-                .foregroundColor(.black)
-                .cornerRadius(12)
+                .foregroundStyle(.black)
+                .clipShape(.rect(cornerRadius: 12))
             }
             .buttonStyle(.plain)
         }

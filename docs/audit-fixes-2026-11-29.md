@@ -1,0 +1,50 @@
+# Local audit fixes, 29 November 2026
+
+This change contains the earlier direct-data transition and the audit fixes as one reviewable implementation. It has not been published as a signed release. Historical local verification is recorded below; a PR does not establish installed-host compatibility or distribution approval.
+
+## Implementation
+
+| Ticket | Result |
+| --- | --- |
+| #2 | Both hosts resolve GPS through the shared main-actor `LocationManager`. Denied, failed, or timed-out requests show a custom-location instruction instead of silently selecting Sydney. The screensaver feeds and map use the resolved coordinates. |
+| #3 | Ambulance classification checks the aircraft's coordinates and an ASCII `AM` callsign suffix. Missing coordinates and matching callsigns outside Australia no longer receive the NSW label. |
+| #4 | Screensaver preferences use the actual `com.airabove.screensaver` module ID. Known settings migrate from the old domain only when absent from the current domain. Tests use injected or unique isolated suites. |
+| #5 | Configure-sheet dismissal explicitly ends, closes, clears, and reloads the sheet. ARC owns the window; `isReleasedWhenClosed` is false. Direct window closure also clears and reloads. |
+| #6 | Airline pacing uses the injected clock, exits on cancellation, cancels transport when its last consumer leaves, and retains requests needed by other consumers. Cancellation does not create a failure cooldown. |
+| #7 | Invalid coordinates are rejected before persistence. Coordinate text commits on Return, Apply, or closing the app drawer; the draft sheet saves only on OK. Query changes are debounced; map-style and timer changes no longer restart GPS and all fetching. Clamping publishes once and does not call synchronous `synchronize()`. Persisted numeric ranges are validated. |
+| #8 | Location requests share one driver operation and retain all pending completions. Delegate callbacks and completion delivery run on the main actor without extra queued tasks. Reentrant requests survive completion delivery. Requests time out after 15 seconds. |
+| #9 | Same-day disk routes survive the five-minute in-memory refresh deadline and expire at UTC midnight. Failed refreshes can return the retained route. Confirmed Commons misses persist for 15 minutes; transport failures do not become confirmed misses. The existing concurrency-cap early return already avoided the reported skipped-card cooldown. |
+| #10 | Screensaver snapshots guard empty dimensions, debounce resizing, cancel superseded work, and reject late completions. Overlay projection uses the same aspect-fill transform as the background. Preview populates stats. The adsb.fi attribution is interactive. macOS MapKit selects display scale itself; the options `scale` property is iOS-only. |
+| #11 | Non-finite weather values and integer-overflow-sized measurements cannot trap formatting. HTTP Date translates provider timestamps onto the local clock, and HTTP Age still counts toward staleness. Without a valid Date header, the original local-clock checks remain conservative. |
+| #12 | `AirAboveUI.framework` owns shared presentation, reference databases, artwork, settings UI, feed adapter, and their resources. App and saver link that module instead of compiling six shared sources twice. The app no longer compiles the screensaver subclass or directly links ScreenSaver.framework. Package revisions are exact, concurrency checking is enabled, and embedded headers are stripped. Core/test bundle IDs use the AirAbove namespace. |
+| #13 | Disk envelopes use raw bytes with a 16-byte expiry header; pruning reads headers rather than decoding complete images. Typed photo metadata uses binary property lists. Existing JSON caches migrate once. Commons parsing and eager ImageIO decoding run away from UI work, without WebKit HTML rendering. Bundled reference data preloads on a worker, handles escaped CSV quotes, and no longer rewrites the airline JSON cache each launch. Shared legal/cache controls, accessible native pickers, button labels, Escape dismissal, resolution-independent airport drawing, paused app timing, and failed-installer cleanup are implemented. Rotation skips trail rebuilding and avoids restarting hydration for an already-resolved card. Small previews use centered scaled cards and compact/hide supporting panels when necessary. |
+| #14 | Verified that build output, `debug_runner`, and `.DS_Store` files are already ignored and none are tracked. Existing local artifacts were left intact. |
+
+The app and saver retain their shipped bundle IDs to avoid changing installation identity. Core and UI frameworks are embedded in each independently runnable host. The saver embedded in the app must remain self-contained when copied out by the installer, so those nested framework copies are intentional.
+
+## Verification
+
+Toolchain: Xcode 27.2 (27B52), macOS SDK 27.2; deployment target remains macOS 14.
+
+```bash
+AIRABOVE_DERIVED_DATA=/tmp/airabove-audit-clean-20261129 ./scripts/check.sh
+./scripts/smoke-saver.sh /tmp/airabove-audit-clean-20261129/Build/Products/Release
+```
+
+- Fresh-directory verification passed 99 XCTest tests and built Release app, core, UI framework, and saver for arm64 and x86_64.
+- Packaging checks verify manifests, legal notices, airline databases, curated logos, both package-resource bundles, and the shared UI framework in the app, standalone saver, and embedded saver. UI framework headers are absent from installed copies.
+- Regression coverage includes invalid weather, clock skew and cached HTTP age, settings validation/publication, cancellation/coalescing, overlapping and denied location requests, route restart/midnight/failure handling, binary-cache migration and size, Commons negative caching, CSV escaping, preview stats, and map projection.
+- The native smoke harness loads the standalone saver, renders normal and small previews plus the options sheet, checks sheet reuse/recreation after native closure, and exercises stop/restart. It links XCTest to isolate preferences and uses custom coordinates, so it does not request GPS permission or modify real settings. Preview imagery/weather may use live providers.
+- Native preview inspection caught and fixed supporting-panel overlap, light-mode callsign contrast, and small-preview card centering.
+- Swift strict-concurrency checks pass without concurrency warnings. The build reports only skipped AppIntents metadata extraction for targets that do not use AppIntents.
+- `git diff --check` and shell syntax checks passed.
+
+## Remaining release validation
+
+These are release gates, not claims covered by the local harness:
+
+- Apple’s installed ScreenSaver host: GPS authorization/sandbox behavior, actual OK/Cancel interactions, multiple displays, sleep/wake, network recovery, and long sessions. The smoke harness tests native sheet closure/recreation, not simulated button presses or Apple's host sandbox.
+- Supported macOS 14 and Intel runtime testing. Universal compilation alone does not establish runtime compatibility.
+- Signing, notarization, Gatekeeper, App Store upload/validation, provider-access checks, and privacy disclosures listed in `free-release-checklist.md`.
+
+GitHub issues remain open until the corresponding work is committed and reviewed. Public distribution and infrastructure changes are outside this local fix pass.
