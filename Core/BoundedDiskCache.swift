@@ -52,6 +52,13 @@ public actor BoundedDiskCache {
         return seconds.isFinite ? Date(timeIntervalSince1970: seconds) : nil
     }
 
+    private static func expiry(at url: URL) -> Date? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: headerSize) else { return nil }
+        return expiry(in: header)
+    }
+
     public func load(_ key: String) -> Data? {
         prepare()
         let url = file(key)
@@ -121,29 +128,27 @@ public actor BoundedDiskCache {
     }
 
     private func prune() {
-        var retained: [(URL, Int, Date)] = []
+        var retained: [URL: (size: Int, modified: Date)] = [:]
         for candidate in files() {
             var url = candidate
             let expiry: Date?
-            if url.pathExtension == "cache", let handle = try? FileHandle(forReadingFrom: url) {
-                let header = try? handle.read(upToCount: Self.headerSize)
-                try? handle.close()
-                expiry = header.flatMap(Self.expiry)
+            if url.pathExtension == "cache" {
+                expiry = Self.expiry(at: url)
             } else if let data = try? Data(contentsOf: url),
                       let entry = try? JSONDecoder().decode(LegacyEntry.self, from: data) {
                 expiry = entry.expiresAt
                 if entry.expiresAt > now(), entry.data.count + Self.headerSize <= maximumBytes {
                     let migrated = url.deletingPathExtension().appendingPathExtension("cache")
-                    let exists = FileManager.default.fileExists(atPath: migrated.path)
-                    if !exists {
-                        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-                        do {
-                            try Self.envelope(entry.data, expiresAt: entry.expiresAt).write(to: migrated, options: .atomic)
-                            if let modified { try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: migrated.path) }
-                        } catch { continue }
+                    if let currentExpiry = Self.expiry(at: migrated), currentExpiry > now() {
+                        try? FileManager.default.removeItem(at: url)
+                        continue
                     }
+                    let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    do {
+                        try Self.envelope(entry.data, expiresAt: entry.expiresAt).write(to: migrated, options: .atomic)
+                        if let modified { try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: migrated.path) }
+                    } catch { continue }
                     try? FileManager.default.removeItem(at: url)
-                    if exists { continue }
                     url = migrated
                 }
             } else { expiry = nil }
@@ -152,12 +157,13 @@ public actor BoundedDiskCache {
                 try? FileManager.default.removeItem(at: url)
                 continue
             }
-            retained.append((url, values.fileSize ?? 0, values.contentModificationDate ?? .distantPast))
+            // Migration can visit the same destination again later in this scan.
+            retained[url] = (values.fileSize ?? 0, values.contentModificationDate ?? .distantPast)
         }
-        var total = retained.reduce(0) { $0 + $1.1 }
-        for (url, size, _) in retained.sorted(by: { $0.2 < $1.2 }) where total > maximumBytes {
+        var total = retained.values.reduce(0) { $0 + $1.size }
+        for (url, values) in retained.sorted(by: { $0.value.modified < $1.value.modified }) where total > maximumBytes {
             try? FileManager.default.removeItem(at: url)
-            total -= size
+            total -= values.size
         }
     }
 }

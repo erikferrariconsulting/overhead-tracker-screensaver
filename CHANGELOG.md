@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Cache migration preserves fresh legacy data when a matching binary entry is expired or corrupt, and counts each migrated file once against its size budget.
 - GPS callers share one pending native request even across repeated authorization notifications. Invalid coordinates are rejected, and timed-out requests stop before callers can retry.
 - Cached aircraft responses retain their HTTP cache age even when the provider's Date header is missing or malformed, preventing expired positions from appearing fresh.
 - Screen saver settings now survive restarting System Settings. The full-screen host reloads preferences when animation starts.
