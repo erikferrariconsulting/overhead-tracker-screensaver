@@ -100,6 +100,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
 
     public override func startAnimation() {
         screensaverLogger.info("startAnimation")
+        SettingsManager.shared.reloadPreferences()
         super.startAnimation()
         startRefreshLoopIfNeeded()
     }
@@ -274,6 +275,7 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
 
     private func dismissConfigureSheet() {
         guard let window = configSheetWindow else { return }
+        SettingsManager.shared.synchronizeScreensaverPreferences()
         configSheetWindow = nil
         if let parent = window.sheetParent { parent.endSheet(window) }
         window.orderOut(nil)
@@ -292,13 +294,16 @@ public final class AirAboveScreensaverView: ScreenSaverView, NSWindowDelegate {
     }
 
     private func startRefreshLoopIfNeeded() {
+        screensaverLogger.info("startup window=\(self.window != nil) sleeping=\(self.isSleeping) animating=\(self.isAnimating) references=\(self.referenceReady) preparing=\(self.preparingReferences)")
         guard window != nil, !isSleeping, isAnimating || previewMode else { return }
         guard rotationTimer == nil, !resolvingLocation else { return }
         if !referenceReady {
             guard !preparingReferences else { return }
             preparingReferences = true
             referenceDataTask = Task { [weak self] in
+                screensaverLogger.info("reference preparation started")
                 await ReferenceData.prepare()
+                screensaverLogger.info("reference preparation finished")
                 guard let self, !Task.isCancelled else { return }
                 self.referenceReady = true
                 self.preparingReferences = false
