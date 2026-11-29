@@ -62,13 +62,13 @@ For a signed release, open AirAbove, select Settings, choose your location/range
 
 The app and screensaver currently keep their settings in their respective host preference domains. Configure the screensaver through its Screen Saver Options sheet; do not assume app settings are shared across sandbox containers. GPS failure or denial asks for custom coordinates instead of falling back to Sydney. Enter custom coordinates and press Return or Apply; invalid values are kept out of live settings. Preview uses clearly labelled sample aircraft. The running screensaver fetches live positions.
 
-Existing private tester token files are no longer read and are left untouched. Existing private builds still require their original backend access until replaced. No infrastructure is automatically removed.
+Existing private tester token files are no longer read and are left untouched. Older proxy-dependent builds require replacement; the backend retirement is recorded in [the retirement notes](docs/cloudflare-retirement.md). This client change does not modify infrastructure.
 
 ## Release status
 
-The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented locally. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Do not retire the existing backend until all dependent clients have been inventoried.
+The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented for code review. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Historical backend changes are recorded separately in [the retirement notes](docs/cloudflare-retirement.md).
 
-Airline badges prefer bundled vector artwork for Qantas, Jetstar, Air New Zealand and Singapore Airlines, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
+Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
 
 ## Local caches
 
