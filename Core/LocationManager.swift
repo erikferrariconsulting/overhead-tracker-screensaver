@@ -10,6 +10,7 @@ public final class LocationManager: NSObject, ObservableObject, @preconcurrency 
     @Published public private(set) var currentLocation: CLLocationCoordinate2D?
     @Published public private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
     private var timeout: Task<Void, Never>?
+    private var requestStarted = false
     private var completions: [(CLLocationCoordinate2D?) -> Void] = []
 
     public override convenience init() { self.init(manager: CLLocationManager()) }
@@ -32,7 +33,7 @@ public final class LocationManager: NSObject, ObservableObject, @preconcurrency 
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: finish(nil)
-        default: manager.requestLocation()
+        default: startLocationRequestIfNeeded()
         }
     }
 
@@ -42,13 +43,22 @@ public final class LocationManager: NSObject, ObservableObject, @preconcurrency 
         switch authorizationStatus {
         case .notDetermined: break
         case .denied, .restricted: finish(nil)
-        default: manager.requestLocation()
+        default: startLocationRequestIfNeeded()
         }
+    }
+
+    private func startLocationRequestIfNeeded() {
+        guard !requestStarted, !completions.isEmpty else { return }
+        requestStarted = true
+        manager.requestLocation()
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard !completions.isEmpty else { return }
-        let coordinate = locations.last(where: { $0.horizontalAccuracy >= 0 })?.coordinate
+        let coordinate = locations.last(where: {
+            $0.horizontalAccuracy.isFinite && $0.horizontalAccuracy >= 0 &&
+            CLLocationCoordinate2DIsValid($0.coordinate)
+        })?.coordinate
         currentLocation = coordinate
         finish(coordinate)
     }
@@ -58,6 +68,12 @@ public final class LocationManager: NSObject, ObservableObject, @preconcurrency 
     private func finish(_ coordinate: CLLocationCoordinate2D?) {
         timeout?.cancel()
         timeout = nil
+        // Cancel the native one-shot request too, especially after our timeout.
+        // Do this before callbacks, which may synchronously start a new request.
+        if requestStarted {
+            requestStarted = false
+            manager.stopUpdatingLocation()
+        }
         let waiters = completions
         completions.removeAll()
         for completion in waiters { completion(coordinate) }

@@ -80,6 +80,8 @@ The [installed-host validation report](docs/installed-host-validation-2026-11-29
 
 The [provider validation report](docs/provider-validation-2026-11-29.md) records airline cancellation checks and the HTTP cache-age fix, including rejection of expired responses when the provider's Date header is missing or malformed.
 
+The [location and settings validation report](docs/location-validation-2026-11-29.md) covers coalesced GPS requests, invalid-result rejection and timeout cleanup. Installed screensaver GPS authorization and sandbox behavior remain unverified.
+
 Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
 
 ## Local caches
