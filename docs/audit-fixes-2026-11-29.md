@@ -6,7 +6,7 @@ This change contains the earlier direct-data transition and the audit fixes as o
 
 | Ticket | Result |
 | --- | --- |
-| #2 | Both hosts resolve GPS through the shared main-actor `LocationManager`. Denied, failed, or timed-out requests show a custom-location instruction instead of silently selecting Sydney. The screensaver feeds and map use the resolved coordinates. |
+| #2 | The saver requires an explicitly saved fixed location and no longer requests GPS. Legacy GPS preferences show location instructions and blank coordinate fields. GPS remains in the companion app. See the [installed fixed-location validation](fixed-location-validation-2026-11-29.md). |
 | #3 | Ambulance classification checks the aircraft's coordinates and an ASCII `AM` callsign suffix. Missing coordinates and matching callsigns outside Australia no longer receive the NSW label. |
 | #4 | Screensaver preferences use the actual `com.airabove.screensaver` module ID. Known settings migrate from the old domain only when absent from the current domain. Tests use injected or unique isolated suites. |
 | #5 | Configure-sheet dismissal explicitly ends, closes, clears, and reloads the sheet. ARC owns the window; `isReleasedWhenClosed` is false. Direct window closure also clears and reloads. |
@@ -43,9 +43,9 @@ AIRABOVE_DERIVED_DATA=/tmp/airabove-audit-clean-20261129 ./scripts/check.sh
 
 These are release gates, not claims covered by the local harness:
 
-The later [installed-host validation report](installed-host-validation-2026-11-29.md) supersedes the options-sheet and signing gaps below with recorded local results. Sustained full-screen/GPS behavior, multiple displays, macOS 14 runtime and distribution checks remain unverified.
+The later [installed-host validation report](installed-host-validation-2026-11-29.md) supersedes the options-sheet and signing gaps below with recorded local results. Sustained full-screen behavior, multiple displays, macOS 14 runtime and distribution checks remain unverified.
 
-- Apple’s installed ScreenSaver host: GPS authorization/sandbox behavior, actual OK/Cancel interactions, multiple displays, sleep/wake, network recovery, and long sessions. The smoke harness tests native sheet closure/recreation, not simulated button presses or Apple's host sandbox.
+- Apple’s installed ScreenSaver host: actual OK/Cancel interactions, multiple displays, sleep/wake, network recovery, and long sessions. The smoke harness tests native sheet closure/recreation, not simulated button presses or Apple's host sandbox.
 - Supported macOS 14 runtime testing on Apple silicon. Intel support was subsequently dropped; historical universal build results above do not establish runtime compatibility.
 - Signing, notarization, Gatekeeper, App Store upload/validation, provider-access checks, and privacy disclosures listed in `free-release-checklist.md`.
 

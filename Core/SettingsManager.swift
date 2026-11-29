@@ -120,6 +120,13 @@ public final class SettingsManager: ObservableObject {
         RadarConfiguration(locationMode: locationMode, latitude: latitude, longitude: longitude, radiusNm: radiusNm)
     }
 
+    /// Apple's saver host cannot inherit the companion app's location permission.
+    /// A legacy GPS setting must not turn into a request at default coordinates.
+    public var screensaverQuery: FlightQuery? {
+        guard locationMode == .custom else { return nil }
+        return try? FlightQuery(latitude: latitude, longitude: longitude, radiusNm: radiusNm)
+    }
+
     public init(defaults: UserDefaults) {
         self.defaults = defaults
         reloadPreferences()

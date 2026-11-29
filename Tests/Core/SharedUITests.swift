@@ -4,6 +4,41 @@ import AppKit
 import AirAboveScreensaverCore
 
 final class SharedUITests: XCTestCase {
+    @MainActor func testSaverDraftRequiresCoordinatesAndCancelKeepsGPSPreferences() {
+        let suite = "AirAbove.Tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults)
+        var draft = SettingsDraft(settings: settings, allowsAutomaticLocation: false)
+        XCTAssertEqual(draft.locationMode, .custom)
+        XCTAssertTrue(draft.requiresCoordinateEntry)
+        XCTAssertFalse(draft.apply(to: settings))
+        XCTAssertEqual(settings.locationMode, .gps)
+        XCTAssertFalse(draft.acceptCoordinates(latitude: 91, longitude: 0))
+        XCTAssertTrue(draft.requiresCoordinateEntry)
+        XCTAssertTrue(draft.acceptCoordinates(latitude: 51.5, longitude: -0.1))
+        XCTAssertFalse(draft.requiresCoordinateEntry)
+        XCTAssertEqual(settings.locationMode, .gps, "Editing a draft must not persist it before OK")
+        XCTAssertNil(settings.screensaverQuery)
+        XCTAssertTrue(draft.apply(to: settings))
+        XCTAssertEqual(settings.locationMode, .custom)
+        XCTAssertEqual(settings.screensaverQuery?.latitude, 51.5)
+        XCTAssertEqual(settings.screensaverQuery?.longitude, -0.1)
+        XCTAssertFalse(SettingsDraft(settings: settings, allowsAutomaticLocation: false).requiresCoordinateEntry)
+    }
+
+    @MainActor func testCompanionDraftPreservesAutomaticLocation() {
+        let suite = "AirAbove.Tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults)
+        let draft = SettingsDraft(settings: settings)
+        XCTAssertEqual(draft.locationMode, .gps)
+        XCTAssertFalse(draft.requiresCoordinateEntry)
+        XCTAssertTrue(draft.apply(to: settings))
+        XCTAssertEqual(settings.locationMode, .gps)
+    }
+
     @MainActor func testPreviewAircraftHavePositionsAndStatsAtEverySupportedRange() throws {
         for (latitude, longitude) in [(-33.8, 151.2), (51.5, -0.1), (0.0, 180.0),
                                        (90.0, -180.0), (-90.0, 0.0)] {

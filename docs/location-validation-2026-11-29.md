@@ -51,4 +51,4 @@ Fresh `scripts/check.sh` verification passes 110 tests, including settings and
 location regressions. All location tests use a stub CLLocationManager; they neither
 request permission nor transmit device coordinates. Stub samples use public test
 coordinates. This is not validation of GPS authorization or sandbox behavior in
-Apple's installed screensaver host. That remains a release gate under #2.
+Apple's installed screensaver host. The later [fixed-location policy and installed validation](fixed-location-validation-2026-11-29.md) resolve #2 by keeping GPS in the companion app.

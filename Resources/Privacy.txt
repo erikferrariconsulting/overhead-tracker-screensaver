@@ -4,7 +4,7 @@ Updated 17 September 2026
 AirAbove requires no account and includes no advertising or analytics SDK. Flight requests go directly from your Mac to the providers, not through an AirAbove server.
 
 Location and network requests
-When you enable Location Services, macOS supplies a location after your permission. You can instead choose a custom location. The selected latitude, longitude and radar radius are sent to ADSB.lol, or adsb.fi when the primary provider fails. Coordinates are not rounded before transmission and can describe a precise location. Each provider also receives your IP address and an application User-Agent.
+In the companion app, when you enable Location Services, macOS supplies a location after your permission. You can instead choose a custom location. The screen saver uses only a location you explicitly choose in its options; it does not request device location. The selected latitude, longitude and radar radius are sent to ADSB.lol, or adsb.fi when the primary provider fails. Coordinates are not rounded before transmission and can describe a precise location. Each provider also receives your IP address and an application User-Agent.
 
 adsbdb receives aircraft callsigns for route lookup and three-letter airline codes for airline identity lookup. Planespotters.net receives aircraft registration or hex identifiers. Wikimedia Commons receives aircraft search identifiers. Photo hosts receive requests for selected image URLs. Apple MapKit handles map imagery and location searches, including map regions and search text, under Apple's privacy practices.
 

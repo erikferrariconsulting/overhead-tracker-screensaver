@@ -2,6 +2,7 @@ import Foundation
 
 public enum ScreensaverState: Equatable, Sendable {
     case loading
+    case locationRequired
     case live([Flight], index: Int)
     case noFlights
     case offline(message: String)
