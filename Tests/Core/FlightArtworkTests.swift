@@ -3,6 +3,57 @@ import CryptoKit
 @testable import AirAboveScreensaverCore
 
 final class FlightArtworkTests: XCTestCase {
+    func testUnusableCurrentEnvelopeDoesNotDiscardFreshLegacyFallback() async throws {
+        struct Legacy: Encodable { let expiresAt: Date; let data: Data }
+        for legacyFirst in [true, false] {
+            for corrupt in [true, false] {
+                let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: root) }
+                let directory = root.appendingPathComponent("photos")
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let key = "commons:fallback"
+                let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+                let payload = Data("valid retained artwork".utf8)
+                let legacy = try JSONEncoder().encode(Legacy(expiresAt: Date().addingTimeInterval(600), data: payload))
+                var current = Data("AABVC001".utf8)
+                var bits = Date().addingTimeInterval(-60).timeIntervalSince1970.bitPattern.bigEndian
+                withUnsafeBytes(of: &bits) { current.append(contentsOf: $0) }
+                current.append(Data("expired artwork".utf8))
+                if corrupt { current = Data("broken header".utf8) }
+                let files = [(directory.appendingPathComponent(hash + ".json"), legacy),
+                             (directory.appendingPathComponent(hash + ".cache"), current)]
+                for (url, bytes) in legacyFirst ? files : Array(files.reversed()) {
+                    try bytes.write(to: url)
+                }
+                let cache = BoundedDiskCache(name: "photos", maximumBytes: payload.count + 16, root: root)
+                let restored = await cache.load(key)
+                XCTAssertEqual(restored, payload, "Legacy first: \(legacyFirst), corrupt: \(corrupt)")
+                let usage = await cache.usageBytes()
+                XCTAssertEqual(usage, payload.count + 16, "Count the migrated destination once")
+            }
+        }
+    }
+
+    func testFreshCurrentEnvelopeWinsOverLegacyFallback() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let key = "current-photo"
+        let current = Data("current artwork".utf8)
+        let first = BoundedDiskCache(name: "photos", maximumBytes: current.count + 16, root: root)
+        await first.store(current, key: key, expiresAt: Date().addingTimeInterval(600))
+        struct Legacy: Encodable { let expiresAt: Date; let data: Data }
+        let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let legacyURL = root.appendingPathComponent("photos").appendingPathComponent(hash + ".json")
+        try JSONEncoder().encode(Legacy(expiresAt: Date().addingTimeInterval(600),
+            data: Data("old".utf8))).write(to: legacyURL)
+        let reopened = BoundedDiskCache(name: "photos", maximumBytes: current.count + 16, root: root)
+        let result = await reopened.load(key)
+        XCTAssertEqual(result, current)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacyURL.path))
+        let usage = await reopened.usageBytes()
+        XCTAssertEqual(usage, current.count + 16)
+    }
+
     func testDiskCacheStoresRawBytesAndMigratesLegacyJSON() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
