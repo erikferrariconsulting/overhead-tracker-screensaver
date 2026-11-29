@@ -11,5 +11,6 @@
 
 ### Changed
 
+- Build checks enforce shared target ownership, pinned packages, stable bundle identities, stripped framework headers and independent host packaging.
 - Future builds support Apple silicon only, retaining the macOS 14 minimum.
 - Build verification now checks every packaged executable's architecture and prevents generated workspace artifacts from entering source control. Existing local output and intentional debugger source are preserved.

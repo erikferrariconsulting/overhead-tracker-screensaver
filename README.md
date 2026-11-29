@@ -36,6 +36,17 @@ root `debug_runner` binaries must stay out of Git. Existing local artifacts are
 left in place; the check never deletes them. The tracked `debug_runner.swift` is
 source, not a generated binary, and is retained along with fixtures and build inputs.
 
+Run `python3 scripts/check-project.py` to check Xcode target structure alone.
+The full check runs this first, then verifies the packaged frameworks have no
+headers and the app executable does not directly link ScreenSaver.framework.
+Shared UI sources compile only in AirAboveUI, which owns their package dependencies.
+Both independently runnable hosts embed their own core/UI frameworks and resources.
+Those nested framework copies are intentional: installing the saver copies it out
+of the app. Shipped app/saver bundle IDs stay stable to preserve installation and
+preference identity; package revisions remain exact and strict concurrency stays enabled.
+The [target and packaging validation report](docs/target-validation-2026-11-29.md)
+records the guarded invariants and isolated regression checks.
+
 By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
 
 ```bash

@@ -8,6 +8,9 @@ DerivedData/
 *.perspectivev3
 xcuserdata/
 
+# Python build-check bytecode
+__pycache__/
+
 # local debugger executables
 /debug_runner
 /debug_runner.dSYM/
