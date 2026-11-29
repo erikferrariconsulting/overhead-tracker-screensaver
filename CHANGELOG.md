@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Cached aircraft responses retain their HTTP cache age even when the provider's Date header is missing or malformed, preventing expired positions from appearing fresh.
 - Screen saver settings now survive restarting System Settings. The full-screen host reloads preferences when animation starts.
 
 ### Changed
