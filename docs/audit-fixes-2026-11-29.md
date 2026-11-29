@@ -43,6 +43,8 @@ AIRABOVE_DERIVED_DATA=/tmp/airabove-audit-clean-20261129 ./scripts/check.sh
 
 These are release gates, not claims covered by the local harness:
 
+The later [installed-host validation report](installed-host-validation-2026-11-29.md) supersedes the options-sheet and signing gaps below with recorded local results. Sustained full-screen/GPS behavior, multiple displays, macOS 14 runtime and distribution checks remain unverified.
+
 - Apple’s installed ScreenSaver host: GPS authorization/sandbox behavior, actual OK/Cancel interactions, multiple displays, sleep/wake, network recovery, and long sessions. The smoke harness tests native sheet closure/recreation, not simulated button presses or Apple's host sandbox.
 - Supported macOS 14 runtime testing on Apple silicon. Intel support was subsequently dropped; historical universal build results above do not establish runtime compatibility.
 - Signing, notarization, Gatekeeper, App Store upload/validation, provider-access checks, and privacy disclosures listed in `free-release-checklist.md`.

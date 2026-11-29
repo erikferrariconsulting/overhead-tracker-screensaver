@@ -89,7 +89,7 @@ Automatic provisioning follow-up: App Store export succeeded with -allowProvisio
 
 The local implementation and current validation are recorded in [audit-fixes-2026-11-29.md](audit-fixes-2026-11-29.md). The follow-up fixes the GPS/settings/concurrency/cache/rendering findings and extracts shared UI into its own framework. Fresh Xcode 27.2 / SDK 27.2 verification passes 99 tests and universal Release builds, including independent resources for every host. A standalone native smoke check renders previews/options, verifies configuration-window recreation, and exercises stop/restart.
 
-This evidence supplements the historical September results above. Installed Apple-host GPS and OK/Cancel interaction, the supported-runtime matrix, signing, distribution, and final privacy/provider checks remain release gates. These changes are being submitted for code review; they have not been published as a signed release.
+This evidence supplements the historical September results above. Subsequent [installed-host validation](installed-host-validation-2026-11-29.md) verified OK/Cancel, settings persistence across restart and local Developer ID notarization/Gatekeeper. Sustained installed-host GPS/full-screen behavior, the supported-runtime matrix, distribution, and final privacy/provider checks remain release gates. These changes have not been published as a signed release.
 
 ## Apple silicon support policy, 29 November 2026
 
