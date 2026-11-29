@@ -18,7 +18,7 @@ This change contains the earlier direct-data transition and the audit fixes as o
 | #11 | Non-finite weather values and integer-overflow-sized measurements cannot trap formatting. HTTP Date translates provider timestamps onto the local clock, and HTTP Age still counts toward staleness. Without a valid Date header, the original local-clock checks remain conservative. |
 | #12 | `AirAboveUI.framework` owns shared presentation, reference databases, artwork, settings UI, feed adapter, and their resources. App and saver link that module instead of compiling six shared sources twice. The app no longer compiles the screensaver subclass or directly links ScreenSaver.framework. Package revisions are exact, concurrency checking is enabled, and embedded headers are stripped. Core/test bundle IDs use the AirAbove namespace. |
 | #13 | Disk envelopes use raw bytes with a 16-byte expiry header; pruning reads headers rather than decoding complete images. Typed photo metadata uses binary property lists. Existing JSON caches migrate once. Commons parsing and eager ImageIO decoding run away from UI work, without WebKit HTML rendering. Bundled reference data preloads on a worker, handles escaped CSV quotes, and no longer rewrites the airline JSON cache each launch. Shared legal/cache controls, accessible native pickers, button labels, Escape dismissal, resolution-independent airport drawing, paused app timing, and failed-installer cleanup are implemented. Rotation skips trail rebuilding and avoids restarting hydration for an already-resolved card. Small previews use centered scaled cards and compact/hide supporting panels when necessary. |
-| #14 | Verified that build output, `debug_runner`, and `.DS_Store` files are already ignored and none are tracked. Existing local artifacts were left intact. |
+| #14 | Verified that build output, `debug_runner` binaries, and `.DS_Store` files are ignored and untracked. A read-only workspace guard now enforces index/ignore coverage before building. Intentional `debug_runner.swift` source and existing local artifacts are retained. |
 
 The app and saver retain their shipped bundle IDs to avoid changing installation identity. Core and UI frameworks are embedded in each independently runnable host. The saver embedded in the app must remain self-contained when copied out by the installer, so those nested framework copies are intentional.
 
@@ -43,8 +43,10 @@ AIRABOVE_DERIVED_DATA=/tmp/airabove-audit-clean-20261129 ./scripts/check.sh
 
 These are release gates, not claims covered by the local harness:
 
+The later [installed-host validation report](installed-host-validation-2026-11-29.md) supersedes the options-sheet and signing gaps below with recorded local results. Sustained full-screen/GPS behavior, multiple displays, macOS 14 runtime and distribution checks remain unverified.
+
 - Apple’s installed ScreenSaver host: GPS authorization/sandbox behavior, actual OK/Cancel interactions, multiple displays, sleep/wake, network recovery, and long sessions. The smoke harness tests native sheet closure/recreation, not simulated button presses or Apple's host sandbox.
-- Supported macOS 14 and Intel runtime testing. Universal compilation alone does not establish runtime compatibility.
+- Supported macOS 14 runtime testing on Apple silicon. Intel support was subsequently dropped; historical universal build results above do not establish runtime compatibility.
 - Signing, notarization, Gatekeeper, App Store upload/validation, provider-access checks, and privacy disclosures listed in `free-release-checklist.md`.
 
 GitHub issues remain open until the corresponding work is committed and reviewed. Public distribution and infrastructure changes are outside this local fix pass.

@@ -60,6 +60,26 @@ final class FlightFeedRequestTests: XCTestCase {
         withExtendedLifetime(subscription) {}
     }
 
+    @MainActor func testLongLivedHostReloadsSettingsSavedByAnotherHost() {
+        let suite = "AirAbove.Tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let fullscreen = SettingsManager(defaults: defaults)
+        let preview = SettingsManager(defaults: UserDefaults(suiteName: suite)!)
+        preview.locationMode = .custom
+        preview.latitude = -33.8
+        preview.longitude = 151.2
+        preview.refreshInterval = 20
+        preview.mapStyle = .satellite
+        XCTAssertEqual(fullscreen.locationMode, .gps)
+        fullscreen.reloadPreferences()
+        XCTAssertEqual(fullscreen.locationMode, .custom)
+        XCTAssertEqual(fullscreen.latitude, -33.8)
+        XCTAssertEqual(fullscreen.longitude, 151.2)
+        XCTAssertEqual(fullscreen.refreshInterval, 20)
+        XCTAssertEqual(fullscreen.mapStyle, .satellite)
+    }
+
     @MainActor func testMigratesFastRefreshIntervals() {
         XCTAssertEqual(SettingsManager.validRefreshInterval(5), 15)
         XCTAssertEqual(SettingsManager.validRefreshInterval(.nan), 15)

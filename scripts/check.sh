@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+./scripts/check-workspace.sh
 
 # An explicit per-process selection also works when xcode-select points at CLT.
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -14,7 +15,38 @@ derived_data="${AIRABOVE_DERIVED_DATA:-$PWD/build/sdk27}"
 xcodebuild test -project AirAbove.xcodeproj -scheme AirAboveCore \
     -destination 'platform=macOS' -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO
 xcodebuild build -project AirAbove.xcodeproj -scheme AirAboveApp -configuration Release \
-    -derivedDataPath "$derived_data" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+    -derivedDataPath "$derived_data" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+
+# Inspect the products, including nested saver/frameworks, instead of trusting
+# build settings alone. Resource bundles can contain additional binaries.
+python3 - "$derived_data/Build/Products/Release" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+
+products = Path(sys.argv[1])
+magic = {bytes.fromhex(value) for value in (
+    "feedface", "cefaedfe", "feedfacf", "cffaedfe",
+    "cafebabe", "bebafeca", "cafebabf", "bfbafeca",
+)}
+for product in ("AirAbove.app", "AirAbove.saver"):
+    count = 0
+    for path in (products / product).rglob("*"):
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open("rb") as binary:
+            if binary.read(4) not in magic:
+                continue
+        architectures = subprocess.check_output(
+            ["xcrun", "lipo", "-archs", str(path)], text=True
+        ).split()
+        if architectures != ["arm64"]:
+            raise SystemExit(f"Unsupported architectures {architectures}: {path}")
+        count += 1
+    if not count:
+        raise SystemExit(f"No Mach-O binaries found in {product}")
+    print(f"Verified Apple silicon only: {product} ({count} Mach-O binaries)")
+PY
 
 # Verify manifests and notices are shipped, not merely present in the source tree.
 for product in AirAbove.app AirAbove.saver; do

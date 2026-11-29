@@ -14,11 +14,11 @@ Rate limits respect Retry-After and use backoff. Feed freshness follows the prov
 
 ## Requirements
 
-- macOS 14.0 or newer to run. macOS 27 is the current build/test host.
+- A Mac with Apple silicon running macOS 14.0 or newer. macOS 27 is the current build/test host.
 - Xcode 27 with the macOS 27 SDK to build.
 - Internet access for live data and maps.
 
-The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimum OS. Both arm64 and x86_64 release binaries are built; runtime compatibility on older systems still needs release testing.
+The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimum OS. Releases contain arm64 code only. Intel Macs are not supported. Runtime compatibility on older macOS versions still needs release testing.
 
 ## Build and verify
 
@@ -26,7 +26,15 @@ The deployment target remains macOS 14. SDK 27 does not make macOS 27 the minimu
 ./scripts/check.sh
 ```
 
-This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon and Intel. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
+This verifies that the selected SDK is 27.x, runs the core tests, and builds the app plus its embedded screensaver in Release for Apple silicon, and rejects any shipped Mach-O binary that is not arm64-only. Artifacts are under `build/sdk27/Build/Products/Release/`. Local checks disable signing and do not produce a public distribution artifact.
+
+Workspace hygiene is checked before building. Run `./scripts/check-workspace.sh`
+for that check alone. Build output belongs in the ignored root `build/` directory
+(including `build/releases/` for local archives/exports), or outside the checkout
+using `AIRABOVE_DERIVED_DATA`. `.DS_Store`, DerivedData, Swift package output and
+root `debug_runner` binaries must stay out of Git. Existing local artifacts are
+left in place; the check never deletes them. The tracked `debug_runner.swift` is
+source, not a generated binary, and is retained along with fixtures and build inputs.
 
 By default the script selects `/Applications/Xcode.app/Contents/Developer`, even if the system's xcode-select points to CommandLineTools. Override the toolchain or build directory when needed:
 
@@ -67,6 +75,8 @@ Existing private tester token files are no longer read and are left untouched. O
 ## Release status
 
 The direct-data transition and [29 November audit fixes](docs/audit-fixes-2026-11-29.md) are implemented for code review. See the [transition plan](docs/superpowers/plans/2026-09-17-free-direct-data-transition.md) and [release checklist](docs/free-release-checklist.md) for validation and remaining distribution checks. Historical backend changes are recorded separately in [the retirement notes](docs/cloudflare-retirement.md).
+
+The [installed-host validation report](docs/installed-host-validation-2026-11-29.md) records the settings persistence fix, local signing evidence and remaining runtime checks. See the [changelog](CHANGELOG.md) for the current unreleased changes. The earlier notarized universal build predates the Apple silicon-only policy; a new signed export is required before distribution.
 
 Airline badges prefer bundled artwork for Qantas, Jetstar, Air New Zealand, Singapore Airlines and Scoot, with the existing AirlineLogos package as fallback. Source and licence metadata are recorded in [Resources](Resources/README.md). Logos retain their original colours and proportions on a light badge.
 

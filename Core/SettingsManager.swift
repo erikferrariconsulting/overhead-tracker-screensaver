@@ -29,6 +29,16 @@ public final class SettingsManager: ObservableObject {
     public static let shared = SettingsManager(defaults: hostDefaults())
     private let defaults: UserDefaults
 
+    /// ScreenSaverDefaults buffers writes inside the legacy host. Flush once
+    /// when its configuration sheet closes so the next host reads the changes.
+    public func synchronizeScreensaverPreferences() {
+        #if canImport(ScreenSaver)
+        if let saverDefaults = defaults as? ScreenSaverDefaults {
+            saverDefaults.synchronize()
+        }
+        #endif
+    }
+
     private static func hostDefaults() -> UserDefaults {
         // XCTest loads the framework in a host whose bundle ID is not the app ID.
         // Never let that fallback reach the user's real screensaver preferences.
@@ -112,6 +122,12 @@ public final class SettingsManager: ObservableObject {
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
+        reloadPreferences()
+    }
+
+    /// The preview and full-screen engines are separate, long-lived processes.
+    public func reloadPreferences() {
+        synchronizeScreensaverPreferences()
         if let raw = defaults.string(forKey: "locationMode"), let mode = LocationMode(rawValue: raw) { locationMode = mode }
         if let raw = defaults.string(forKey: "mapStyle"), let style = RadarMapStyle(rawValue: raw) { mapStyle = style }
         if defaults.object(forKey: "latitude") != nil { latitude = defaults.double(forKey: "latitude") }

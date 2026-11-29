@@ -25,7 +25,7 @@
 
 ## Before public distribution
 
-- Test macOS 14 runtime on supported hardware, including Intel. A successful cross-architecture build does not establish runtime compatibility.
+- Test macOS 14 runtime on Apple silicon. A successful build does not establish runtime compatibility. Intel support and its test gate have been dropped.
 - Verify installed macOS ScreenSaver host: options sheet, preview, full screen, multiple displays, settings persistence, long sessions, sleep/wake, concurrent companion app, and network loss/recovery.
 - Verify clean download/install with Developer ID signing, hardened runtime, notarization, and Gatekeeper. The unsigned local verification build is not a release artifact.
 - Confirm current provider access and attribution terms at release time. ADSB.lol currently documents public access, dynamic limits, and possible future feeder-key requirements. Do not advertise unlimited or guaranteed availability.
@@ -89,4 +89,10 @@ Automatic provisioning follow-up: App Store export succeeded with -allowProvisio
 
 The local implementation and current validation are recorded in [audit-fixes-2026-11-29.md](audit-fixes-2026-11-29.md). The follow-up fixes the GPS/settings/concurrency/cache/rendering findings and extracts shared UI into its own framework. Fresh Xcode 27.2 / SDK 27.2 verification passes 99 tests and universal Release builds, including independent resources for every host. A standalone native smoke check renders previews/options, verifies configuration-window recreation, and exercises stop/restart.
 
-This evidence supplements the historical September results above. Installed Apple-host GPS and OK/Cancel interaction, the supported-runtime matrix, signing, distribution, and final privacy/provider checks remain release gates. These changes are being submitted for code review; they have not been published as a signed release.
+This evidence supplements the historical September results above. Subsequent [installed-host validation](installed-host-validation-2026-11-29.md) verified OK/Cancel, settings persistence across restart and local Developer ID notarization/Gatekeeper. Sustained installed-host GPS/full-screen behavior, the supported-runtime matrix, distribution, and final privacy/provider checks remain release gates. These changes have not been published as a signed release.
+
+## Apple silicon support policy, 29 November 2026
+
+Future releases support Apple silicon only (arm64), with the macOS 14 deployment target retained. Intel runtime testing is no longer a release gate. Earlier universal artifacts and validation entries are historical and do not describe the current support policy. `scripts/check.sh` verifies the architecture of every shipped Mach-O binary, including embedded frameworks and the saver.
+
+Fresh verification passed 100 tests and the Release build. Architecture inspection confirmed all six Mach-O binaries in the app (including its embedded saver) and all three in the standalone saver contain only arm64. The earlier notarized universal ZIP remains a historical artifact; this architecture change has not yet been exported as a new signed distribution build.
